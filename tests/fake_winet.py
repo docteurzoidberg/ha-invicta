@@ -122,6 +122,7 @@ class RequestRecord:
 
     path: str
     form: dict[str, str]
+    raw_body: str
     content_type: str
     overlapped: bool
 
@@ -203,9 +204,12 @@ class FakeWinet:
         overlapped = self.in_flight > 1
         if overlapped:
             self.overlaps += 1
-        form = dict(parse_qsl(await request.text()))
+        raw_body = await request.text()
+        form = dict(parse_qsl(raw_body))
         self.requests.append(
-            RequestRecord(request.path, form, request.headers.get("Content-Type", ""), overlapped)
+            RequestRecord(
+                request.path, form, raw_body, request.headers.get("Content-Type", ""), overlapped
+            )
         )
         if self.verbose:
             flag = " OVERLAP" if overlapped else ""
