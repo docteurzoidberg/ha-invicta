@@ -1,1 +1,3 @@
-pytest-homeassistant-custom-component==0.4.0
+homeassistant
+pytest
+pytest-asyncio

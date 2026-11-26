@@ -1,86 +1,185 @@
-"""Tests for integration_blueprint api."""
+"""High-level API: decoding, commands and the background polling loop.
+
+Tests marked xfail(strict=True) demonstrate known bugs from the 2026-11-26 review
+(see the correction plan); they must start passing when each bug is fixed, at which
+point the marker is removed.
+"""
 import asyncio
 
-import aiohttp
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+import pytest
 
-from custom_components.integration_blueprint.api import IntegrationBlueprintApiClient
+from custom_components.invicta.api import InvictaApiClient, InvictaDeviceStatus
+
+from .fake_winet import FakeWinet
+
+# Fast polling so loop tests run in well under a second.
+POLL_PERIOD = 0.05
 
 
-async def test_api(hass, aioclient_mock, caplog):
-    """Test API calls."""
+async def wait_for_requests(fake: FakeWinet, count: int, timeout: float = 2.0) -> None:
+    """Wait until the fake module has received at least `count` requests."""
+    async with asyncio.timeout(timeout):
+        while len(fake.requests) < count:
+            await asyncio.sleep(0.01)
 
-    # To test the api submodule, we first create an instance of our API client
-    api = IntegrationBlueprintApiClient("test", "test", async_get_clientsession(hass))
 
-    # Use aioclient_mock which is provided by `pytest_homeassistant_custom_components`
-    # to mock responses to aiohttp requests. In this case we are telling the mock to
-    # return {"test": "test"} when a `GET` call is made to the specified URL. We then
-    # call `async_get_data` which will make that `GET` request.
-    aioclient_mock.get(
-        "https://jsonplaceholder.typicode.com/posts/1", json={"test": "test"}
-    )
-    assert await api.async_get_data() == {"test": "test"}
+# ----- decoding -----
 
-    # We do the same for `async_set_title`. Note the difference in the mock call
-    # between the previous step and this one. We use `patch` here instead of `get`
-    # because we know that `async_set_title` calls `api_wrapper` with `patch` as the
-    # first parameter
-    aioclient_mock.patch("https://jsonplaceholder.typicode.com/posts/1")
-    assert await api.async_set_title("test") is None
 
-    # In order to get 100% coverage, we need to test `api_wrapper` to test the code
-    # that isn't already called by `async_get_data` and `async_set_title`. Because the
-    # only logic that lives inside `api_wrapper` that is not being handled by a third
-    # party library (aiohttp) is the exception handling, we also want to simulate
-    # raising the exceptions to ensure that the function handles them as expected.
-    # The caplog fixture allows access to log messages in tests. This is particularly
-    # useful during exception handling testing since often the only action as part of
-    # exception handling is a logging statement
-    caplog.clear()
-    aioclient_mock.put(
-        "https://jsonplaceholder.typicode.com/posts/1", exc=asyncio.TimeoutError
-    )
-    assert (
-        await api.api_wrapper("put", "https://jsonplaceholder.typicode.com/posts/1")
-        is None
-    )
-    assert (
-        len(caplog.record_tuples) == 1
-        and "Timeout error fetching information from" in caplog.record_tuples[0][2]
-    )
+async def test_poll_decodes_registers(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """One poll reads categories 2 and 11 and decodes the main values."""
+    await api.poll()
 
-    caplog.clear()
-    aioclient_mock.post(
-        "https://jsonplaceholder.typicode.com/posts/1", exc=aiohttp.ClientError
-    )
-    assert (
-        await api.api_wrapper("post", "https://jsonplaceholder.typicode.com/posts/1")
-        is None
-    )
-    assert (
-        len(caplog.record_tuples) == 1
-        and "Error fetching information from" in caplog.record_tuples[0][2]
-    )
+    data = api.data
+    assert [r.form.get("category") for r in fake.requests] == ["2", "11"]
+    assert data.temperature_read == 19.0
+    assert data.temperature_set == 20.5
+    assert data.power_set == 2
+    assert data.fan_speed == 10
+    assert data.status == InvictaDeviceStatus.STANDBY
+    assert data.name == "NO NAME"
 
-    caplog.clear()
-    aioclient_mock.post("https://jsonplaceholder.typicode.com/posts/2", exc=Exception)
-    assert (
-        await api.api_wrapper("post", "https://jsonplaceholder.typicode.com/posts/2")
-        is None
-    )
-    assert (
-        len(caplog.record_tuples) == 1
-        and "Something really wrong happened!" in caplog.record_tuples[0][2]
-    )
 
-    caplog.clear()
-    aioclient_mock.post("https://jsonplaceholder.typicode.com/posts/3", exc=TypeError)
-    assert (
-        await api.api_wrapper("post", "https://jsonplaceholder.typicode.com/posts/3")
-        is None
-    )
-    assert (
-        len(caplog.record_tuples) == 1
-        and "Error parsing information from" in caplog.record_tuples[0][2]
-    )
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        (0, InvictaDeviceStatus.OFF),
+        (1, InvictaDeviceStatus.WAIT_FOR_FLAME),
+        (2, InvictaDeviceStatus.WAIT_FOR_FLAME),
+        (3, InvictaDeviceStatus.POWER_ON),
+        (4, InvictaDeviceStatus.WORK),
+        (5, InvictaDeviceStatus.BRAZIER_CLEANING),
+        (6, InvictaDeviceStatus.FINAL_CLEANING),
+        (7, InvictaDeviceStatus.STANDBY),
+        (8, InvictaDeviceStatus.ALARM),
+        (9, InvictaDeviceStatus.ALARM_MEMORY),
+    ],
+)
+async def test_status_decoding(
+    api: InvictaApiClient, fake: FakeWinet, status: int, expected: InvictaDeviceStatus
+) -> None:
+    """Every status value of the web UI (0 to 9) is decoded."""
+    fake.registers[2] = status
+    await api.poll()
+    assert api.data.status == expected
+
+
+IS_ON_BUG = pytest.mark.xfail(strict=True, reason="review point 2: is_on ignores WORK and cleaning states")
+
+
+@pytest.mark.parametrize(
+    "status",
+    [3, pytest.param(4, marks=IS_ON_BUG), pytest.param(5, marks=IS_ON_BUG), pytest.param(6, marks=IS_ON_BUG), 7],
+)
+async def test_is_on_while_running(api: InvictaApiClient, fake: FakeWinet, status: int) -> None:
+    """The web UI shows the stove as off only in status 0."""
+    fake.registers[2] = status
+    await api.poll()
+    assert api.data.is_on
+
+
+async def test_alarm_bit_is_reported(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """Alarm bit 4 (no pellets) is decoded from register 3."""
+    fake.registers[2] = 8
+    fake.registers[3] = 16
+    await api.poll()
+    assert api.data.alarm_no_pellets
+
+
+@pytest.mark.xfail(strict=True, reason="review point 3: alarms are never cleared")
+async def test_alarm_clears(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """An alarm disappears once register 3 no longer reports it."""
+    fake.registers[2] = 8
+    fake.registers[3] = 16
+    await api.poll()
+    fake.registers[2] = 0
+    fake.registers[3] = 0
+    await api.poll()
+    assert not api.data.alarm_no_pellets
+
+
+# ----- commands -----
+
+
+async def test_set_temperature(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """The set point is written to register 50 in 0.5 degC steps."""
+    await api.set_temperature(21.5)
+    (request,) = fake.requests_to("/ajax/set-register")
+    assert request.form == {"key": "002", "memory": "1", "regId": "50", "value": "43"}
+
+
+@pytest.mark.parametrize(("value", "sent"), [(3, "3"), (1, "2"), (9, "5")])
+async def test_set_power(api: InvictaApiClient, fake: FakeWinet, value: int, sent: str) -> None:
+    """Power goes to register 51, clamped to 2..5 (web UI minimum for model 1)."""
+    await api.set_power(value)
+    (request,) = fake.requests_to("/ajax/set-register")
+    assert request.form == {"key": "002", "memory": "1", "regId": "51", "value": sent}
+
+
+async def test_set_fan_speed(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """The room fan goes to register 55 (raw 0..10 = 50..100 %)."""
+    await api.set_fan_speed(4)
+    (request,) = fake.requests_to("/ajax/set-register")
+    assert request.form == {"key": "002", "memory": "1", "regId": "55", "value": "4"}
+
+
+@pytest.mark.parametrize(("status", "toggles"), [(0, True), (4, False), (7, False)])
+async def test_turn_on(api: InvictaApiClient, fake: FakeWinet, status: int, toggles: bool) -> None:
+    """Turning on sends the 022 toggle only when the stove is off."""
+    fake.registers[2] = status
+    await api.poll()
+    fake.requests.clear()
+    await api.turn_on()
+    assert [r.form for r in fake.requests] == ([{"key": "022"}] if toggles else [])
+
+
+@pytest.mark.parametrize(("status", "toggles"), [(0, False), (4, True), (7, True)])
+async def test_turn_off(api: InvictaApiClient, fake: FakeWinet, status: int, toggles: bool) -> None:
+    """Turning off sends the 022 toggle only when the stove is not off."""
+    fake.registers[2] = status
+    await api.poll()
+    fake.requests.clear()
+    await api.turn_off()
+    assert [r.form for r in fake.requests] == ([{"key": "022"}] if toggles else [])
+
+
+# ----- background polling loop -----
+
+
+async def test_background_polling_runs(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """The background loop keeps polling."""
+    await api.start_background_polling(POLL_PERIOD)
+    await wait_for_requests(fake, 6)
+    assert api.is_polling_in_background
+
+
+@pytest.mark.xfail(strict=True, reason="review point 1: a first answer without the status register raises")
+async def test_poll_survives_missing_register(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """A register missing from the very first answer must not raise."""
+    fake.add_fault("missing_register", count=2)
+    await api.poll()
+
+
+@pytest.mark.xfail(strict=True, reason="review point 1: the polling loop dies on a faulty answer")
+@pytest.mark.parametrize("mode", ["garbage", "unknown_status"])
+async def test_background_polling_survives_fault(
+    api: InvictaApiClient, fake: FakeWinet, mode: str
+) -> None:
+    """After a faulty answer, the loop keeps polling once the module recovers."""
+    await api.start_background_polling(POLL_PERIOD)
+    await wait_for_requests(fake, 2)
+    fake.add_fault(mode, count=2)
+    await asyncio.sleep(0.3)
+    seen = len(fake.requests)
+    await asyncio.sleep(0.3)
+    assert len(fake.requests) > seen
+
+
+@pytest.mark.xfail(strict=True, reason="review point 6: no delay between failed polls")
+async def test_background_polling_backs_off(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """While the module answers errors, the loop does not hammer it."""
+    fake.add_fault("http_500", count=-1)
+    await api.start_background_polling(POLL_PERIOD)
+    await asyncio.sleep(0.5)
+    # A healthy loop at POLL_PERIOD makes ~20 requests in 0.5 s; errors must not exceed that.
+    assert len(fake.requests) <= 20
