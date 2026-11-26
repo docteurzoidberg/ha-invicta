@@ -24,7 +24,7 @@ from .const import (
     MIN_THERMOSTAT_TEMP,
 )
 from .entity import InvictaEntity
-from .api import InvictaDeviceStatus
+
 
 INVICTA_CLIMATES: tuple[ClimateEntityDescription, ...] = (
     ClimateEntityDescription(key="climate", name="Thermostat"),
@@ -77,12 +77,8 @@ class InvictaClimate(InvictaEntity, ClimateEntity):
     @property
     def hvac_mode(self) -> str:
         """Return current hvac mode."""
-        status = self.coordinator.read_api.data.status
-        if status in [
-            InvictaDeviceStatus.WAIT_FOR_FLAME,
-            InvictaDeviceStatus.POWER_ON,
-            InvictaDeviceStatus.WORK,
-        ]:
+        # Same rule as the power switch: only status 0 is off.
+        if self.coordinator.read_api.data.is_on:
             return HVACMode.HEAT
         return HVACMode.OFF
 

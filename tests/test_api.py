@@ -1,14 +1,18 @@
 """High-level API: decoding, commands and the background polling loop.
 
-Tests marked xfail(strict=True) demonstrate known bugs from the 2026-11-26 review
-(see the correction plan); they must start passing when each bug is fixed, at which
-point the marker is removed.
+Known bugs from the 2026-11-26 review are first demonstrated by xfail(strict=True)
+tests (see the correction plan); the marker is removed when the bug is fixed.
 """
 import asyncio
 
 import pytest
 
-from custom_components.invicta.api import InvictaApiClient, InvictaDeviceStatus, retry_delay
+from custom_components.invicta.api import (
+    InvictaApiClient,
+    InvictaDeviceAlarm,
+    InvictaDeviceStatus,
+    retry_delay,
+)
 from custom_components.invicta.winet.exceptions import WinetError
 
 from .fake_winet import FakeWinet
@@ -65,38 +69,66 @@ async def test_status_decoding(
     assert api.data.status == expected
 
 
-IS_ON_BUG = pytest.mark.xfail(strict=True, reason="review point 2: is_on ignores WORK and cleaning states")
-
-
-@pytest.mark.parametrize(
-    "status",
-    [3, pytest.param(4, marks=IS_ON_BUG), pytest.param(5, marks=IS_ON_BUG), pytest.param(6, marks=IS_ON_BUG), 7],
-)
-async def test_is_on_while_running(api: InvictaApiClient, fake: FakeWinet, status: int) -> None:
-    """The web UI shows the stove as off only in status 0."""
+@pytest.mark.parametrize(("status", "on"), [(0, False)] + [(status, True) for status in range(1, 10)])
+async def test_is_on_per_status(api: InvictaApiClient, fake: FakeWinet, status: int, on: bool) -> None:
+    """As in the web UI, only status 0 is off; alarm states 8 and 9 count as on."""
     fake.registers[2] = status
     await api.poll()
-    assert api.data.is_on
+    assert api.data.is_on is on
+    assert api.data.is_off is not on
 
 
-async def test_alarm_bit_is_reported(api: InvictaApiClient, fake: FakeWinet) -> None:
-    """Alarm bit 4 (no pellets) is decoded from register 3."""
+async def test_unknown_status_is_neither_on_nor_off(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """An unknown status must not be shown as on, nor allow the 022 toggle."""
+    fake.registers[2] = 42
+    await api.poll()
+    assert not api.data.is_on
+    assert not api.data.is_off
+
+
+@pytest.mark.parametrize("status", [8, 9])
+async def test_alarm_bit_is_reported(api: InvictaApiClient, fake: FakeWinet, status: int) -> None:
+    """Alarm bit 4 (no pellets) is decoded from register 3 in both alarm states."""
+    fake.registers[2] = status
+    fake.registers[3] = 16
+    await api.poll()
+    assert api.data.alarm_no_pellets
+    assert api.data.alarms == [InvictaDeviceAlarm.NO_PELLETS]
+
+
+async def test_alarm_clears(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """An alarm appears, then disappears once the stove leaves the alarm state."""
     fake.registers[2] = 8
     fake.registers[3] = 16
     await api.poll()
     assert api.data.alarm_no_pellets
-
-
-@pytest.mark.xfail(strict=True, reason="review point 3: alarms are never cleared")
-async def test_alarm_clears(api: InvictaApiClient, fake: FakeWinet) -> None:
-    """An alarm disappears once register 3 no longer reports it."""
-    fake.registers[2] = 8
-    fake.registers[3] = 16
-    await api.poll()
     fake.registers[2] = 0
     fake.registers[3] = 0
     await api.poll()
     assert not api.data.alarm_no_pellets
+    assert api.data.alarms == []
+
+
+async def test_alarm_bits_change_while_in_alarm(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """Alarms are recomputed at every read, not accumulated."""
+    fake.registers[2] = 8
+    fake.registers[3] = 16 | 8
+    await api.poll()
+    assert set(api.data.alarms) == {InvictaDeviceAlarm.NO_PELLETS, InvictaDeviceAlarm.FAILED_IGNITION}
+    fake.registers[3] = 8
+    await api.poll()
+    assert api.data.alarms == [InvictaDeviceAlarm.FAILED_IGNITION]
+
+
+@pytest.mark.parametrize("status", [0, 4, 7])
+async def test_alarm_register_ignored_outside_alarm_states(
+    api: InvictaApiClient, fake: FakeWinet, status: int
+) -> None:
+    """Like the web UI, register 3 is not decoded outside states 8 and 9."""
+    fake.registers[2] = status
+    fake.registers[3] = 0xFF
+    await api.poll()
+    assert api.data.alarms == []
 
 
 # ----- commands -----
@@ -124,7 +156,7 @@ async def test_set_fan_speed(api: InvictaApiClient, fake: FakeWinet) -> None:
     assert request.form == {"key": "002", "memory": "1", "regId": "55", "value": "4"}
 
 
-@pytest.mark.parametrize(("status", "toggles"), [(0, True), (4, False), (7, False)])
+@pytest.mark.parametrize(("status", "toggles"), [(0, True), (4, False), (7, False), (8, False), (42, False)])
 async def test_turn_on(api: InvictaApiClient, fake: FakeWinet, status: int, toggles: bool) -> None:
     """Turning on sends the 022 toggle only when the stove is off."""
     fake.registers[2] = status
@@ -134,7 +166,7 @@ async def test_turn_on(api: InvictaApiClient, fake: FakeWinet, status: int, togg
     assert [r.form for r in fake.requests] == ([{"key": "022"}] if toggles else [])
 
 
-@pytest.mark.parametrize(("status", "toggles"), [(0, False), (4, True), (7, True)])
+@pytest.mark.parametrize(("status", "toggles"), [(0, False), (4, True), (7, True), (8, True), (9, True), (42, False)])
 async def test_turn_off(api: InvictaApiClient, fake: FakeWinet, status: int, toggles: bool) -> None:
     """Turning off sends the 022 toggle only when the stove is not off."""
     fake.registers[2] = status

@@ -71,6 +71,10 @@ class InvictaDeviceStatus(Enum):  # type: ignore
         return f"Unknown status{self.name}"
 
 
+# Statuses in which the alarm register (3) is meaningful, as in the module web UI.
+ALARM_STATUSES = (InvictaDeviceStatus.ALARM, InvictaDeviceStatus.ALARM_MEMORY)
+
+
 class InvictaDeviceAlarm(Enum):  # type: ignore
     """Winet alarm bits"""
 
@@ -185,16 +189,18 @@ class InvictaApiData:
                 self.status = InvictaDeviceStatus.UNKNOWN
 
     def _decode_alarms(self) -> None:
-        """Decode alarm register byte into individual alarms"""
-        alarmsbyte = self._get_register_value(WinetRegister.ALARMS_BITS)
-        LOGGER.debug(f"Alarm byte value is {alarmsbyte}")
-        if alarmsbyte is None or alarmsbyte < 0:
-            LOGGER.error("Cannot decode alarms")
-            return
-        for i in range(8):
-            temp = alarmsbyte >> i
-            if temp & 1:
-                self.alarms.append(InvictaDeviceAlarm(i))
+        """Decode the alarm register into individual alarms, from scratch at every read.
+
+        Like the module web UI, the register is only meaningful in the alarm states
+        (8 and 9): outside them, no alarm is reported.
+        """
+        alarms: list[InvictaDeviceAlarm] = []
+        if self.status in ALARM_STATUSES:
+            alarmsbyte = self._get_register_value(WinetRegister.ALARMS_BITS)
+            LOGGER.debug("Alarm byte value is %s", alarmsbyte)
+            if alarmsbyte is not None and alarmsbyte >= 0:
+                alarms = [InvictaDeviceAlarm(i) for i in range(8) if alarmsbyte >> i & 1]
+        self.alarms = alarms
 
     def _decode_temperature_read(self) -> None:
         """
@@ -228,12 +234,17 @@ class InvictaApiData:
 
     @property
     def is_on(self) -> bool:
-        """Is stove on ?"""
-        return self.status in [
-            InvictaDeviceStatus.POWER_ON,
-            InvictaDeviceStatus.WAIT_FOR_FLAME,
-            InvictaDeviceStatus.STANDBY,
-        ]
+        """Is stove on ?
+
+        As in the module web UI, only status 0 is off: ignition, work, cleaning,
+        stand-by and the alarm states all count as on. An unknown status is not on.
+        """
+        return self.status not in (InvictaDeviceStatus.OFF, InvictaDeviceStatus.UNKNOWN)
+
+    @property
+    def is_off(self) -> bool:
+        """Is the stove known to be off ?"""
+        return self.status == InvictaDeviceStatus.OFF
 
     @property
     def is_heating(self) -> bool:
@@ -425,15 +436,15 @@ class InvictaApiClient:
         )
 
     async def turn_on(self):
-        """Turn on the stove"""
-        if self.data.status != InvictaDeviceStatus.OFF:
+        """Turn on the stove (022 is a toggle: only sent when the stove is known to be off)."""
+        if not self.data.is_off:
             return
         LOGGER.debug("Turn stove on")
         await self._winetclient.get_registers(WinetRegisterKey.CHANGE_STATUS)
 
     async def turn_off(self):
-        """Turn on the stove"""
-        if self.data.status == InvictaDeviceStatus.OFF:
+        """Turn off the stove (022 is a toggle: never sent while the status is unknown)."""
+        if not self.data.is_on:
             return
         LOGGER.debug("Turn stove off")
         await self._winetclient.get_registers(WinetRegisterKey.CHANGE_STATUS)
