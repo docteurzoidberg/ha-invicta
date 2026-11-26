@@ -2,8 +2,8 @@
 from pydantic import BaseModel, Field
 
 
-class WinetParam(list[int]):
-    """List of registerid and it's value"""
+# A register entry is a [register_id, value] pair
+WinetParam = list[int]
 
 
 class WinetGetRegisterResult(BaseModel):

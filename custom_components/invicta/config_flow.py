@@ -5,7 +5,7 @@ import voluptuous as vol
 from aiohttp import ClientConnectionError
 
 from homeassistant import config_entries
-from homeassistant.data_entry_flow import FlowResult
+from homeassistant.config_entries import ConfigFlowResult
 
 from .const import DOMAIN, LOGGER, CONF_HOST
 from .api import InvictaApiClient
@@ -39,7 +39,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     # ENTRYPOINT
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
-    ) -> FlowResult:
+    ) -> ConfigFlowResult:
         """Start the user flow (config step entrypoint)"""
 
         # TODO: Launch stove discovery
@@ -48,7 +48,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         LOGGER.debug("Running Step: manual_device_entry")
         return await self.async_step_manual_device_entry()
 
-    async def async_step_manual_device_entry(self, user_input=None) -> FlowResult:
+    async def async_step_manual_device_entry(self, user_input=None) -> ConfigFlowResult:
         """Handle manual input of local IP configuration."""
         LOGGER.debug("STEP: manual_device_entry")
         errors = {}
@@ -65,7 +65,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema({vol.Required(CONF_HOST, default=self._host): str}),
         )
 
-    async def _async_validate_ip_and_continue(self, host: str) -> FlowResult:
+    async def _async_validate_ip_and_continue(self, host: str) -> ConfigFlowResult:
         """Validate local config and continue."""
         self._async_abort_entries_match({CONF_HOST: host})
         self._productmodel = await validate_host_input(host)

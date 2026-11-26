@@ -1,8 +1,6 @@
 """Flame height number sensors."""
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from homeassistant.components.number import (
     NumberEntity,
     NumberEntityDescription,
@@ -36,7 +34,6 @@ async def async_setup_entry(
     )
 
 
-@dataclass
 class InvictaPowerControlEntity(InvictaEntity, NumberEntity):
     """Power control entity."""
 

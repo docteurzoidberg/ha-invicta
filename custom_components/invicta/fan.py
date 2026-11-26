@@ -70,7 +70,11 @@ class InvictaFan(InvictaEntity, FanEntity):
     """This is Fan entity for the stove."""
 
     entity_description: InvictaFanEntityDescription
-    _attr_supported_features = FanEntityFeature.SET_SPEED
+    _attr_supported_features = (
+        FanEntityFeature.SET_SPEED
+        | FanEntityFeature.TURN_ON
+        | FanEntityFeature.TURN_OFF
+    )
 
     @property
     def is_on(self) -> bool:
