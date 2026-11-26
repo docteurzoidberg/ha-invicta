@@ -13,6 +13,10 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .const import DOMAIN, LOGGER
 from .api import InvictaApiData, InvictaApiClient
 
+# Entities become unavailable after this many consecutive failed polls. The polling
+# loop waits longer after each failure (5, 10, 20 s...), so this is about 35 s.
+UNAVAILABLE_AFTER_FAILURES = 3
+
 
 class InvictaDataUpdateCoordinator(DataUpdateCoordinator[InvictaApiData]):
     """Class to manage the polling of the fireplace API."""
@@ -45,9 +49,10 @@ class InvictaDataUpdateCoordinator(DataUpdateCoordinator[InvictaApiData]):
                     raise UpdateFailed from exception
 
         LOGGER.debug("Failure Count %d", self._api.failed_poll_attempts)
-        if self._api.failed_poll_attempts > 10:
-            LOGGER.debug("Too many polling errors - raising exception")
-            raise UpdateFailed
+        if self._api.failed_poll_attempts >= UNAVAILABLE_AFTER_FAILURES:
+            raise UpdateFailed(
+                f"{self._api.failed_poll_attempts} consecutive polling failures"
+            )
 
         return self._api.data
 

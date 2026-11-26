@@ -4,8 +4,8 @@ from asyncio import Task
 from enum import Enum
 import time
 import aiohttp
-from aiohttp import ClientOSError
 
+from custom_components.invicta.winet.exceptions import WinetResponseError
 from custom_components.invicta.winet.model import WinetGetRegisterResult
 from custom_components.invicta.winet.winet import WinetAPILocal
 from custom_components.invicta.winet.const import (
@@ -18,9 +18,18 @@ from custom_components.invicta.winet.const import (
 from .const import LOGGER
 
 
+# Longest wait between two polling attempts while the module keeps failing.
+MAX_RETRY_DELAY = 60.0
+
+
 def clamp(value, valuemin, valuemax):
     """clamp value between min and max"""
     return valuemin if value < valuemin else valuemax if value > valuemax else value
+
+
+def retry_delay(base_delay: float, failures: int) -> float:
+    """Delay before the next polling attempt: doubles with each failure, capped."""
+    return min(base_delay * 2 ** (failures - 1), MAX_RETRY_DELAY)
 
 
 class InvictaDeviceStatus(Enum):  # type: ignore
@@ -153,28 +162,33 @@ class InvictaApiData:
             self._decode_power_set()
             self._decode_fan_speed()
 
-    def _get_register_value(self, registerid: WinetRegister) -> int:
-        """Parse all data (memory banks?) to find a register's value"""
+    def _get_register_value(self, registerid: WinetRegister) -> int | None:
+        """Return a register's last known raw value, or None if it was never received."""
         for param in self._rawdata.params:
             if param[0] == registerid.value:
                 return param[1]
-        LOGGER.error(f"RegisterId {registerid.value} not found in data")
-        LOGGER.debug(self._rawdata)
-        raise Exception("RegisterId not found in data")
+        LOGGER.debug("Register %s not received yet", registerid.value)
+        return None
 
     def _decode_status(self) -> None:
-        """Decode status register"""
+        """Decode status register; missing or unknown values decode to UNKNOWN."""
         status = self._get_register_value(WinetRegister.STATUS)
-        if status in (1, 2):
+        if status is None:
+            self.status = InvictaDeviceStatus.UNKNOWN
+        elif status in (1, 2):
             self.status = InvictaDeviceStatus.WAIT_FOR_FLAME
         else:
-            self.status = InvictaDeviceStatus(status)
+            try:
+                self.status = InvictaDeviceStatus(status)
+            except ValueError:
+                LOGGER.warning("Unknown stove status %s", status)
+                self.status = InvictaDeviceStatus.UNKNOWN
 
     def _decode_alarms(self) -> None:
         """Decode alarm register byte into individual alarms"""
         alarmsbyte = self._get_register_value(WinetRegister.ALARMS_BITS)
         LOGGER.debug(f"Alarm byte value is {alarmsbyte}")
-        if alarmsbyte < 0:
+        if alarmsbyte is None or alarmsbyte < 0:
             LOGGER.error("Cannot decode alarms")
             return
         for i in range(8):
@@ -188,7 +202,8 @@ class InvictaApiData:
         reg. value is two time the temperature in celsius
         """
         param = self._get_register_value(WinetRegister.TEMPERATURE_READ)
-        self.temperature_read = param / 2
+        if param is not None:
+            self.temperature_read = param / 2
 
     def _decode_temperature_set(self) -> None:
         """
@@ -196,15 +211,20 @@ class InvictaApiData:
         reg. value is two time the temperature in celsius
         """
         param = self._get_register_value(WinetRegister.TEMPERATURE_SET)
-        self.temperature_set = param / 2
+        if param is not None:
+            self.temperature_set = param / 2
 
     def _decode_power_set(self) -> None:
         """Power set"""
-        self.power_set = self._get_register_value(WinetRegister.POWER_SET)
+        param = self._get_register_value(WinetRegister.POWER_SET)
+        if param is not None:
+            self.power_set = param
 
     def _decode_fan_speed(self) -> None:
         """Room vent fan speed"""
-        self.fan_speed = self._get_register_value(WinetRegister.FAN_SPEED)
+        param = self._get_register_value(WinetRegister.FAN_SPEED)
+        if param is not None:
+            self.fan_speed = param
 
     @property
     def is_on(self) -> bool:
@@ -336,50 +356,45 @@ class InvictaApiClient:
 
         return was_running
 
-    async def __background_poll(self, minimum_wait_in_seconds: int = 5) -> None:
-        """Perform a polling loop."""
+    async def __background_poll(self, minimum_wait_in_seconds: float = 5) -> None:
+        """Poll forever; on errors, wait longer between attempts (up to MAX_RETRY_DELAY)."""
         LOGGER.debug("__background_poll:: Function Called")
 
         self.failed_poll_attempts = 0
 
         self.is_polling_in_background = True
-        while self._should_poll_in_background:
+        try:
+            while self._should_poll_in_background:
+                start = time.monotonic()
+                try:
+                    await self.poll()
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:  # noqa: BLE001 - the loop must never die
+                    self.failed_poll_attempts += 1
+                    delay = retry_delay(minimum_wait_in_seconds, self.failed_poll_attempts)
+                    if self.failed_poll_attempts == 1:
+                        LOGGER.warning("Polling the stove failed, retrying: %s", exc)
+                    else:
+                        LOGGER.debug(
+                            "Polling failed [x%d], next attempt in %.1fs: %s",
+                            self.failed_poll_attempts,
+                            delay,
+                            exc,
+                        )
+                    await asyncio.sleep(delay)
+                    continue
 
-            start = time.time()
-            LOGGER.debug("__background_poll:: Loop start time %f", start)
-
-            try:
-                await self.poll()
+                if self.failed_poll_attempts:
+                    LOGGER.info(
+                        "Polling the stove works again after %d failures",
+                        self.failed_poll_attempts,
+                    )
                 self.failed_poll_attempts = 0
-                end = time.time()
-
-                duration: float = end - start
-                sleep_time: float = minimum_wait_in_seconds - duration
-
-                LOGGER.debug(
-                    "__background_poll:: [%f] Sleeping for [%fs]", duration, sleep_time
-                )
-
-                LOGGER.debug(
-                    "__background_poll:: duration: %f, %f, %.2fs",
-                    start,
-                    end,
-                    (end - start),
-                )
-                LOGGER.debug(
-                    "__background_poll:: Should Sleep For: %f",
-                    (minimum_wait_in_seconds - (end - start)),
-                )
-
-                await asyncio.sleep(minimum_wait_in_seconds - (end - start))
-            except (ConnectionError, ClientOSError):
-                self.failed_poll_attempts += 1
-                LOGGER.info(
-                    "__background_poll:: Polling error [x%d]", self.failed_poll_attempts
-                )
-
-        self.is_polling_in_background = False
-        LOGGER.info("__background_poll:: Background polling disabled.")
+                await asyncio.sleep(max(0.0, minimum_wait_in_seconds - (time.monotonic() - start)))
+        finally:
+            self.is_polling_in_background = False
+            LOGGER.info("__background_poll:: Background polling disabled.")
 
     async def set_fan_speed(self, value):
         """Set air room vent fan speed"""
@@ -419,12 +434,15 @@ class InvictaApiClient:
         await self._winetclient.get_registers(WinetRegisterKey.CHANGE_STATUS)
 
     async def poll(self) -> None:
-        """Poll the Winet module locally."""
-        result = await self._winetclient.get_registers(
-            WinetRegisterKey.POLL_DATA, WinetRegisterCategory.POLL_CATEGORY_2
-        )
+        """Poll the Winet module locally (runtime and preferences categories)."""
+        result = await self._read_category(WinetRegisterCategory.POLL_CATEGORY_2)
         self._data.update(newdata=result, decode=False)
-        result = await self._winetclient.get_registers(
-            WinetRegisterKey.POLL_DATA, WinetRegisterCategory.POLL_CATEGORY_11
-        )
+        result = await self._read_category(WinetRegisterCategory.POLL_CATEGORY_11)
         self._data.update(newdata=result)
+
+    async def _read_category(self, category: WinetRegisterCategory) -> WinetGetRegisterResult:
+        """Read one register category; a command acknowledgement instead of registers is an error."""
+        result = await self._winetclient.get_registers(WinetRegisterKey.POLL_DATA, category)
+        if result is None:
+            raise WinetResponseError(f"No registers in the answer for category {category.value}")
+        return result

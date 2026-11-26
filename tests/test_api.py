@@ -8,7 +8,8 @@ import asyncio
 
 import pytest
 
-from custom_components.invicta.api import InvictaApiClient, InvictaDeviceStatus
+from custom_components.invicta.api import InvictaApiClient, InvictaDeviceStatus, retry_delay
+from custom_components.invicta.winet.exceptions import WinetError
 
 from .fake_winet import FakeWinet
 
@@ -153,15 +154,35 @@ async def test_background_polling_runs(api: InvictaApiClient, fake: FakeWinet) -
     assert api.is_polling_in_background
 
 
-@pytest.mark.xfail(strict=True, reason="review point 1: a first answer without the status register raises")
 async def test_poll_survives_missing_register(api: InvictaApiClient, fake: FakeWinet) -> None:
-    """A register missing from the very first answer must not raise."""
+    """A register missing from the very first answer does not raise: the status is unknown."""
     fake.add_fault("missing_register", count=2)
     await api.poll()
+    assert api.data.status == InvictaDeviceStatus.UNKNOWN
 
 
-@pytest.mark.xfail(strict=True, reason="review point 1: the polling loop dies on a faulty answer")
-@pytest.mark.parametrize("mode", ["garbage", "unknown_status"])
+async def test_unknown_status_decodes_to_unknown(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """A status value outside 0..9 decodes to UNKNOWN instead of raising."""
+    fake.registers[2] = 42
+    await api.poll()
+    assert api.data.status == InvictaDeviceStatus.UNKNOWN
+
+
+@pytest.mark.parametrize("mode", ["garbage", "http_500", "drop"])
+async def test_poll_raises_winet_error(api: InvictaApiClient, fake: FakeWinet, mode: str) -> None:
+    """A faulty answer raises a WinetError, never a bare exception or a silent None."""
+    fake.add_fault(mode)
+    with pytest.raises(WinetError):
+        await api.poll()
+
+
+@pytest.mark.parametrize(("failures", "delay"), [(1, 5), (2, 10), (3, 20), (4, 40), (5, 60), (12, 60)])
+def test_retry_delay(failures: int, delay: float) -> None:
+    """The wait between failed polls doubles from the polling period, capped at 60 s."""
+    assert retry_delay(5, failures) == delay
+
+
+@pytest.mark.parametrize("mode", ["garbage", "unknown_status", "missing_register", "http_500", "drop"])
 async def test_background_polling_survives_fault(
     api: InvictaApiClient, fake: FakeWinet, mode: str
 ) -> None:
@@ -175,11 +196,21 @@ async def test_background_polling_survives_fault(
     assert len(fake.requests) > seen
 
 
-@pytest.mark.xfail(strict=True, reason="review point 6: no delay between failed polls")
 async def test_background_polling_backs_off(api: InvictaApiClient, fake: FakeWinet) -> None:
     """While the module answers errors, the loop does not hammer it."""
     fake.add_fault("http_500", count=-1)
     await api.start_background_polling(POLL_PERIOD)
     await asyncio.sleep(0.5)
-    # A healthy loop at POLL_PERIOD makes ~20 requests in 0.5 s; errors must not exceed that.
-    assert len(fake.requests) <= 20
+    # Delays 0.05, 0.1, 0.2, 0.4 s: at most 5 attempts in 0.5 s (the old loop made hundreds).
+    assert len(fake.requests) <= 5
+    assert api.failed_poll_attempts >= 3
+    assert api.is_polling_in_background
+
+
+async def test_background_polling_recovers(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """Once the module answers again, polling resumes and the failure count resets."""
+    fake.add_fault("http_500", count=2)
+    await api.start_background_polling(POLL_PERIOD)
+    await asyncio.sleep(0.5)
+    assert api.failed_poll_attempts == 0
+    assert api.data.status == InvictaDeviceStatus.STANDBY
