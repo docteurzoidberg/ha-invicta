@@ -69,7 +69,7 @@ Invicta_SENSORS: tuple[InvictaSensorEntityDescription, ...] = (
     InvictaSensorEntityDescription(
         key="alarms",
         name="Alarms",
-        value_fn=lambda data: "TODO",
+        value_fn=lambda data: data.alarms_text,
     ),
     InvictaSensorEntityDescription(
         key="name",

@@ -83,15 +83,11 @@ class InvictaClimate(InvictaEntity, ClimateEntity):
         return HVACMode.OFF
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
-        """Turn on thermostat by setting a target temperature."""
-        raw_target_temp = kwargs[ATTR_TEMPERATURE]
-        self.last_temp = raw_target_temp
-        LOGGER.warning(
-            "Setting target temp to %sc %sf",
-            int(raw_target_temp),
-            (raw_target_temp * 9 / 5) + 32,
-        )
-        await self.coordinator.control_api.set_temperature(raw_target_temp)
+        """Set the target temperature (register 50)."""
+        target = kwargs[ATTR_TEMPERATURE]
+        self.last_temp = target
+        await self.coordinator.control_api.set_temperature(target)
+        await self.coordinator.async_request_refresh()
 
     @property
     def native_current_temperature(self) -> float:
@@ -104,20 +100,12 @@ class InvictaClimate(InvictaEntity, ClimateEntity):
         return float(self.coordinator.read_api.data.temperature_set)
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
-        """Set HVAC mode to normal or thermostat control."""
-        LOGGER.warning(
-            "Setting mode to [%s] - using last temp: %s", hvac_mode, self.last_temp
-        )
-
-        if hvac_mode == HVACMode.OFF:
+        """HEAT turns the stove on, OFF turns it off (022 toggle, sent only when needed)."""
+        if hvac_mode == HVACMode.HEAT:
+            await self.coordinator.control_api.turn_on()
+        elif hvac_mode == HVACMode.OFF:
+            await self.coordinator.control_api.turn_off()
+        else:
+            LOGGER.warning("Unsupported HVAC mode %s", hvac_mode)
             return
-
-        # hvac_mode == HVACMode.HEAT
-        # 1) Set the desired target temp
-        # await self.coordinator.control_api.set_thermostat_c(
-        #    temp_c=self.last_temp,
-        # )
-
-        # 2) Make sure the fireplace is on!
-        # if not self.coordinator.read_api.data.is_on:
-        #    await self.coordinator.control_api.flame_on()
+        await self.coordinator.async_request_refresh()

@@ -15,7 +15,7 @@ from custom_components.invicta.winet.const import (
     WinetProductModel,
 )
 
-from .const import LOGGER
+from .const import LOGGER, MAX_THERMOSTAT_TEMP, MIN_THERMOSTAT_TEMP
 
 
 # Longest wait between two polling attempts while the module keeps failing.
@@ -88,24 +88,38 @@ class InvictaDeviceAlarm(Enum):  # type: ignore
     OPEN_PELLET_COMPARTMENT = 7
 
     def get_message(self) -> str:
-        """Get a message associated with the enum."""
-        if self.name == "SMOKE_PROBE_FAILURE":
-            return "Smoke probe failure !"
-        if self.name == "SMOKE_OVERTEMPERATURE":
-            return "Smoke over-temperature !"
-        if self.name == "EXTRACTOR_MALFUNCTION":
-            return "Extractor malfunction !"
-        if self.name == "FAILED_IGNITION":
-            return "Failed ignition"
-        if self.name == "NO_PELLETS":
-            return "No pellets"
-        if self.name == "LACK_OF_PRESSURE":
-            return "Lacks of pressure !"
-        if self.name == "THERMAL_SAFETY":
-            return "Thermal safety !"
-        if self.name == "OPEN_PELLET_COMPARTMENT":
-            return "Pellet compartment is open !"
-        return "UNKNOWN"
+        """Message of the module web UI (English, msg_alarm_bitN)."""
+        return ALARM_MESSAGES[self]
+
+
+ALARM_MESSAGES = {
+    InvictaDeviceAlarm.SMOKE_PROBE_FAILURE: "Smoke probe failure",
+    InvictaDeviceAlarm.SMOKE_OVERTEMPERATURE: "Smoke overtemperature",
+    InvictaDeviceAlarm.EXTRACTOR_MALFUNCTION: "Extractor malfunction",
+    InvictaDeviceAlarm.FAILED_IGNITION: "Failed ignition",
+    InvictaDeviceAlarm.NO_PELLETS: "No pellets",
+    InvictaDeviceAlarm.LACK_OF_PRESSURE: "Lack of pressure",
+    InvictaDeviceAlarm.THERMAL_SAFETY: "Thermal safety",
+    InvictaDeviceAlarm.OPEN_PELLET_COMPARTMENT: "Open pellet compartment",
+}
+
+# Text of the alarms sensor when no alarm is active.
+NO_ALARM_TEXT = "No alarm"
+
+# Room fan (register 55): raw 0..10 means 50..100 % in 5 % steps.
+FAN_PERCENT_MIN = 50
+FAN_PERCENT_STEP = 5
+FAN_RAW_MAX = 10
+
+
+def fan_raw_to_percent(raw: int) -> int:
+    """Room fan raw register value to the percentage shown by the web UI."""
+    return FAN_PERCENT_MIN + FAN_PERCENT_STEP * clamp(raw, 0, FAN_RAW_MAX)
+
+
+def fan_percent_to_raw(percent: float) -> int:
+    """Nearest room fan raw value for a percentage; below 50 % gives the minimum."""
+    return clamp(round((percent - FAN_PERCENT_MIN) / FAN_PERCENT_STEP), 0, FAN_RAW_MAX)
 
 
 class InvictaApiData:
@@ -250,6 +264,18 @@ class InvictaApiData:
     def is_heating(self) -> bool:
         """Is heating ?"""
         return self.status in [InvictaDeviceStatus.WORK]
+
+    @property
+    def alarms_text(self) -> str:
+        """Active alarms, in register bit order (the web UI shows the first one)."""
+        if not self.alarms:
+            return NO_ALARM_TEXT
+        return ", ".join(alarm.get_message() for alarm in sorted(self.alarms, key=lambda a: a.value))
+
+    @property
+    def fan_percentage(self) -> int:
+        """Room fan speed in percent (50..100), as shown by the web UI."""
+        return fan_raw_to_percent(self.fan_speed)
 
     @property
     def error_offline(self) -> bool:
@@ -413,9 +439,8 @@ class InvictaApiClient:
             LOGGER.info("__background_poll:: Background polling disabled.")
 
     async def set_fan_speed(self, value):
-        """Set air room vent fan speed"""
-        # ui min value is 0 (=50% fan) to 10 (=100fan)
-        value = clamp(int(value), 0, 10)
+        """Set the room fan raw value (0..10 = 50..100 %)."""
+        value = clamp(int(value), 0, FAN_RAW_MAX)
         LOGGER.debug(f"Set fan speed to {value}")
         await self._winetclient.set_register(WinetRegister.FAN_SPEED, value)
 
@@ -427,13 +452,10 @@ class InvictaApiClient:
         await self._winetclient.set_register(WinetRegister.POWER_SET, value)
 
     async def set_temperature(self, value: float):
-        """Send set register with key=002&memory=1&regId=50&value={value*2}"""
-        # self defined min/max values
-        value = clamp(float(value), 0.0, 25.0)
-        LOGGER.warning(f"Set temperature to {value}")
-        await self._winetclient.set_register(
-            WinetRegister.TEMPERATURE_SET, int(value * 2)
-        )
+        """Write the set point to register 50 (0.5 degC steps), within the web UI bounds."""
+        value = clamp(float(value), MIN_THERMOSTAT_TEMP, MAX_THERMOSTAT_TEMP)
+        LOGGER.debug("Set temperature to %s", value)
+        await self._winetclient.set_register(WinetRegister.TEMPERATURE_SET, round(value * 2))
 
     async def turn_on(self):
         """Turn on the stove (022 is a toggle: only sent when the stove is known to be off)."""
