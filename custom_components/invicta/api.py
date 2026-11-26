@@ -7,7 +7,7 @@ import aiohttp
 
 from custom_components.invicta.winet.exceptions import WinetResponseError
 from custom_components.invicta.winet.model import WinetGetRegisterResult
-from custom_components.invicta.winet.winet import WinetAPILocal
+from custom_components.invicta.winet.winet import REQUEST_TIMEOUT, WinetAPILocal
 from custom_components.invicta.winet.const import (
     WinetRegister,
     WinetRegisterKey,
@@ -291,22 +291,25 @@ class InvictaApiClient:
     """Invicta api client. use winet control api polling as backend"""
 
     failed_poll_attempts = 0
-    is_sending = False
     is_polling_in_background = False
     stove_ip = ""
 
-    def __init__(self, session: aiohttp.ClientSession, host: str) -> None:
+    def __init__(
+        self,
+        session: aiohttp.ClientSession,
+        host: str,
+        request_timeout: float = REQUEST_TIMEOUT,
+    ) -> None:
         """init"""
         self._host = host
         self._session = session
         self._data = InvictaApiData(host)
-        self._winetclient = WinetAPILocal(session, host)
+        self._winetclient = WinetAPILocal(session, host, timeout=request_timeout)
         self._should_poll_in_background = False
         self._bg_task: Task | None = None
 
         self.stove_ip = host
         self.is_polling_in_background = False
-        self.is_sending = False
         self.failed_poll_attempts = 0
 
     @property
@@ -319,28 +322,26 @@ class InvictaApiClient:
     def log_status(self) -> None:
         """Log a status message."""
         LOGGER.info(
-            "InvictaApiClient Status\n\tis_sending\t[%s]\n\tfailed_polls\t[%d]\n\tBG_Running\t[%s]\n\tBG_ShouldRun\t[%s]",
-            self.is_sending,
+            "InvictaApiClient Status\n\tfailed_polls\t[%d]\n\tBG_Running\t[%s]\n\tBG_ShouldRun\t[%s]",
             self.failed_poll_attempts,
             self.is_polling_in_background,
             self._should_poll_in_background,
         )
 
-    async def start_background_polling(self, minimum_wait_in_seconds: int = 5) -> None:
-        """Start an ensure-future background polling loop."""
-        if self.is_sending:
-            LOGGER.info(
-                "!! Suppressing start_background_polling -- sending mode engaged"
-            )
-            return
+    async def start_background_polling(
+        self, minimum_wait_in_seconds: float = 5, wait_first: bool = False
+    ) -> None:
+        """Start the background polling loop (once).
 
+        With wait_first, the first poll happens after one period: use it when a poll
+        was just made, so that the module is not polled twice in a row.
+        """
         if not self._should_poll_in_background:
             self._should_poll_in_background = True
-            # asyncio.ensure_future(self.__background_poll(minimum_wait_in_seconds))
-            LOGGER.info("!!  start_background_polling !!")
+            LOGGER.info("Starting background polling every %ss", minimum_wait_in_seconds)
 
             self._bg_task = asyncio.create_task(
-                self.__background_poll(minimum_wait_in_seconds),
+                self.__background_poll(minimum_wait_in_seconds, wait_first),
                 name="background_polling",
             )
 
@@ -352,11 +353,13 @@ class InvictaApiClient:
             if not self._bg_task.cancelled():
                 was_running = True
                 self._bg_task.cancel()
-                LOGGER.info("Stopping background task to issue a command")
+                LOGGER.info("Stopping background polling")
 
         return was_running
 
-    async def __background_poll(self, minimum_wait_in_seconds: float = 5) -> None:
+    async def __background_poll(
+        self, minimum_wait_in_seconds: float = 5, wait_first: bool = False
+    ) -> None:
         """Poll forever; on errors, wait longer between attempts (up to MAX_RETRY_DELAY)."""
         LOGGER.debug("__background_poll:: Function Called")
 
@@ -364,6 +367,8 @@ class InvictaApiClient:
 
         self.is_polling_in_background = True
         try:
+            if wait_first:
+                await asyncio.sleep(minimum_wait_in_seconds)
             while self._should_poll_in_background:
                 start = time.monotonic()
                 try:

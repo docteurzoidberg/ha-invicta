@@ -1,6 +1,7 @@
 """Winet-Control API"""
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from json import JSONDecodeError
@@ -19,23 +20,34 @@ from .model import WinetGetRegisterResult
 
 LOGGER = logging.getLogger(__package__)
 
+# Seconds allowed for one request, connection included.
+REQUEST_TIMEOUT = 10.0
+
 
 class WinetAPILocal:
     """Bottom level API. handle http communication with the local winet module"""
 
-    def __init__(self, session: aiohttp.ClientSession, stove_ip: str) -> None:
-        """Initialize Winet local api."""
+    def __init__(
+        self,
+        session: aiohttp.ClientSession,
+        stove_ip: str,
+        timeout: float = REQUEST_TIMEOUT,
+    ) -> None:
+        """Initialize Winet local api.
+
+        The session is shared (Home Assistant's); requests are sent one at a time,
+        like the module web UI does, because the module serves them sequentially.
+        """
         self._session = session
         self._stove_ip = stove_ip
+        self._timeout = aiohttp.ClientTimeout(total=timeout)
+        self._lock = asyncio.Lock()
 
     def _headers(self) -> dict[str, str]:
-        """Headers sent by the module web UI."""
+        """Headers of the module web UI requests that matter to the module."""
         return {
-            "Access-Control-Request-Method": "POST",
-            "Host": f"{self._stove_ip}",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:105.0) Gecko/20100101 Firefox/105.0",
             "Accept": "application/json, text/javascript, */*; q=0.01",
-            "Accept-Encoding": "gzip, deflate",
+            # The web UI labels its urlencoded body as JSON; the module expects that.
             "Content-Type": "application/json; charset=utf-8",
             "X-Requested-With": "XMLHttpRequest",
             "Origin": f"http://{self._stove_ip}",
@@ -51,8 +63,10 @@ class WinetAPILocal:
         url = f"http://{self._stove_ip}/ajax/{endpoint}"
         LOGGER.debug("Posting to %s, data=%s", url, data)
         try:
-            async with aiohttp.ClientSession() as session:
-                async with session.post(url, data=data, headers=self._headers()) as response:
+            async with self._lock:
+                async with self._session.post(
+                    url, data=data, headers=self._headers(), timeout=self._timeout
+                ) as response:
                     if response.status != 200:
                         raise WinetResponseError(f"{url} answered HTTP {response.status}")
                     body = await response.text()

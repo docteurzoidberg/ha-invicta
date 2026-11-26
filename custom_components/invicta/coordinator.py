@@ -17,6 +17,9 @@ from .api import InvictaApiData, InvictaApiClient
 # loop waits longer after each failure (5, 10, 20 s...), so this is about 35 s.
 UNAVAILABLE_AFTER_FAILURES = 3
 
+# Seconds allowed for the first poll (two requests).
+FIRST_POLL_TIMEOUT = 25
+
 
 class InvictaDataUpdateCoordinator(DataUpdateCoordinator[InvictaApiData]):
     """Class to manage the polling of the fireplace API."""
@@ -34,19 +37,22 @@ class InvictaDataUpdateCoordinator(DataUpdateCoordinator[InvictaApiData]):
             update_interval=timedelta(seconds=2),
         )
         self._api = api
+        self._polling_started = False
 
     async def _async_update_data(self) -> InvictaApiData:
 
-        if not self._api.is_polling_in_background:
-            LOGGER.info("Starting Invicta Background Polling Loop")
-            await self._api.start_background_polling()
-
-            # Don't return uninitialized poll data
-            async with asyncio.timeout(15):
-                try:
+        if not self._polling_started:
+            # First refresh: poll once here so that entities never get uninitialized
+            # data, then hand over to the background loop, which polls one period
+            # later and handles retries (even if this first poll failed).
+            self._polling_started = True
+            try:
+                async with asyncio.timeout(FIRST_POLL_TIMEOUT):
                     await self._api.poll()
-                except (ConnectionError, ClientConnectionError) as exception:
-                    raise UpdateFailed from exception
+            except (ConnectionError, ClientConnectionError, TimeoutError) as exception:
+                await self._api.start_background_polling(wait_first=True)
+                raise UpdateFailed(f"First poll failed: {exception}") from exception
+            await self._api.start_background_polling(wait_first=True)
 
         LOGGER.debug("Failure Count %d", self._api.failed_poll_attempts)
         if self._api.failed_poll_attempts >= UNAVAILABLE_AFTER_FAILURES:
