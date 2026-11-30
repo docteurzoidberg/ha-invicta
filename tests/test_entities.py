@@ -1,20 +1,25 @@
 """Entities: thermostat, room fan and alarms sensor, driven against the fake module."""
+
 from types import SimpleNamespace
 
-import pytest
 from homeassistant.components.climate import HVACMode
 from homeassistant.const import ATTR_TEMPERATURE
+from homeassistant.exceptions import HomeAssistantError
+import pytest
 
-from custom_components.invicta.api import (
+from custom_components.invicta_winet.api import (
     InvictaApiClient,
+    InvictaDeviceStatus,
     fan_percent_to_raw,
     fan_raw_to_percent,
 )
-from custom_components.invicta.climate import INVICTA_CLIMATES, InvictaClimate
-from custom_components.invicta.fan import INVICTA_FANS, InvictaFan
-from custom_components.invicta.sensor import Invicta_SENSORS
+from custom_components.invicta_winet.climate import INVICTA_CLIMATES, InvictaClimate
+from custom_components.invicta_winet.fan import INVICTA_FANS, InvictaFan
+from custom_components.invicta_winet.sensor import Invicta_SENSORS
 
 from .fake_winet import FakeWinet
+
+MODULE_ID = "WINET-0000F00D"
 
 
 class FakeCoordinator(SimpleNamespace):
@@ -22,19 +27,20 @@ class FakeCoordinator(SimpleNamespace):
 
     async def async_request_refresh(self) -> None:
         self.refreshes += 1
+        await self.api.poll()
 
 
 @pytest.fixture
 async def coordinator(api: InvictaApiClient) -> FakeCoordinator:
     await api.poll()
     return FakeCoordinator(
-        read_api=api, control_api=api, data=api.data, device_info=None, refreshes=0
+        api=api, data=api.data, device_info=None, refreshes=0, module_id=MODULE_ID
     )
 
 
 def commands(fake: FakeWinet) -> list[dict[str, str]]:
-    """Requests other than register reads."""
-    return [r.form for r in fake.requests if r.form != {"key": "020", "category": r.form.get("category")}]
+    """Commands: requests other than register reads and the module status read."""
+    return [r.form for r in fake.requests if r.form.get("key") not in ("020", None)]
 
 
 # ----- thermostat -----
@@ -47,9 +53,7 @@ def commands(fake: FakeWinet) -> list[dict[str, str]]:
         (4, HVACMode.HEAT, []),
         (0, HVACMode.OFF, []),
         (4, HVACMode.OFF, [{"key": "022"}]),
-        (7, HVACMode.OFF, [{"key": "022"}]),
         (42, HVACMode.OFF, []),
-        (42, HVACMode.HEAT, []),
     ],
 )
 async def test_thermostat_mode_turns_stove_on_and_off(
@@ -58,7 +62,9 @@ async def test_thermostat_mode_turns_stove_on_and_off(
     """HEAT and OFF send the 022 toggle, only when the stove is in the other state."""
     fake.registers[2] = status
     await api.poll()
-    coordinator = FakeCoordinator(read_api=api, control_api=api, data=api.data, device_info=None, refreshes=0)
+    coordinator = FakeCoordinator(
+        api=api, data=api.data, device_info=None, refreshes=0, module_id=MODULE_ID
+    )
     climate = InvictaClimate(coordinator, INVICTA_CLIMATES[0])
     fake.requests.clear()
     await climate.async_set_hvac_mode(mode)
@@ -72,7 +78,9 @@ async def test_thermostat_bounds(coordinator: FakeCoordinator) -> None:
     assert climate.target_temperature_step == 0.5
 
 
-@pytest.mark.parametrize(("target", "raw"), [(21.5, "43"), (5, "10"), (40, "80"), (2, "10"), (55, "80"), (20.4, "41")])
+@pytest.mark.parametrize(
+    ("target", "raw"), [(21.5, "43"), (5, "10"), (40, "80"), (2, "10"), (55, "80"), (20.4, "41")]
+)
 async def test_thermostat_set_temperature(
     coordinator: FakeCoordinator, fake: FakeWinet, target: float, raw: str
 ) -> None:
@@ -93,7 +101,9 @@ def test_fan_raw_to_percent(raw: int, percent: int) -> None:
     assert fan_percent_to_raw(percent) == raw
 
 
-@pytest.mark.parametrize(("percent", "raw"), [(0, 0), (30, 0), (52, 0), (53, 1), (77, 5), (100, 10)])
+@pytest.mark.parametrize(
+    ("percent", "raw"), [(0, 0), (30, 0), (52, 0), (53, 1), (77, 5), (100, 10)]
+)
 def test_fan_percent_to_raw_rounds_and_clamps(percent: int, raw: int) -> None:
     """Any percentage maps to the nearest step; below 50 % gives the minimum."""
     assert fan_percent_to_raw(percent) == raw
@@ -144,9 +154,153 @@ def alarms_sensor_value(api: InvictaApiClient) -> str:
         (8, 1 | 128, "Smoke probe failure, Open pellet compartment"),
     ],
 )
-async def test_alarms_sensor(api: InvictaApiClient, fake: FakeWinet, status: int, bits: int, text: str) -> None:
+async def test_alarms_sensor(
+    api: InvictaApiClient, fake: FakeWinet, status: int, bits: int, text: str
+) -> None:
     """The alarms sensor lists the active alarms with the web UI texts, in bit order."""
     fake.registers[2] = status
     fake.registers[3] = bits
     await api.poll()
     assert alarms_sensor_value(api) == text
+
+
+# ----- command outcomes shown to the user -----
+
+
+@pytest.fixture
+def switch(coordinator: FakeCoordinator):
+    from custom_components.invicta_winet.switch import INVICTA_SWITCHES, InvictaSwitch
+
+    return InvictaSwitch(coordinator, INVICTA_SWITCHES[0])
+
+
+async def test_switch_shows_the_requested_state_until_confirmed(
+    api: InvictaApiClient, fake: FakeWinet, switch
+) -> None:
+    """After "on", the switch shows on while the stove still reports off."""
+    fake.registers[2] = 0
+    await api.poll()
+    fake.react_to_toggle = False
+    await switch.async_turn_on()
+    assert commands(fake) == [{"key": "022"}]
+    assert api.data.status == InvictaDeviceStatus.OFF
+    assert switch.is_on
+    # Confirmed by the stove: the switch follows the real status again.
+    fake.registers[2] = 1
+    await api.poll()
+    assert api.data.pending_power is None
+    assert switch.is_on
+
+
+@pytest.mark.parametrize(
+    ("status", "on", "shown"),
+    [
+        (7, False, "Standby"),  # effect of the toggle in stand-by not established yet
+        (42, True, "Unknown"),
+    ],
+)
+async def test_refused_command_is_reported(
+    api: InvictaApiClient, fake: FakeWinet, switch, status: int, on: bool, shown: str
+) -> None:
+    """A command the stove's status does not allow sends nothing and tells the user why."""
+    fake.registers[2] = status
+    await api.poll()
+    with pytest.raises(HomeAssistantError, match=shown):
+        await (switch.async_turn_on() if on else switch.async_turn_off())
+    assert commands(fake) == []
+
+
+async def test_command_failure_is_reported(
+    api: InvictaApiClient, fake: FakeWinet, coordinator: FakeCoordinator
+) -> None:
+    """A write the module does not acknowledge is an error for the user."""
+    climate = InvictaClimate(coordinator, INVICTA_CLIMATES[0])
+    fake.add_fault("http_500", count=1)
+    with pytest.raises(HomeAssistantError, match="did not take"):
+        await climate.async_set_temperature(**{ATTR_TEMPERATURE: 21})
+
+
+@pytest.mark.parametrize("status", [6, 7])
+async def test_already_in_the_requested_state_is_silent(
+    api: InvictaApiClient, fake: FakeWinet, switch, status: int
+) -> None:
+    """Turning on a stove shown on (final cleaning, stand-by) sends and raises nothing."""
+    fake.registers[2] = status
+    await api.poll()
+    await switch.async_turn_on()
+    assert commands(fake) == []
+
+
+# ----- alarm presentation (decision 27) -----
+
+
+@pytest.fixture
+def clear_button(coordinator: FakeCoordinator):
+    from custom_components.invicta_winet.button import CLEAR_ALARM, InvictaClearAlarmButton
+
+    button = InvictaClearAlarmButton(coordinator, CLEAR_ALARM)
+    button.coordinator.last_update_success = True
+    return button
+
+
+@pytest.mark.parametrize("status", [8, 9])
+async def test_alarm_is_shown_off(
+    api: InvictaApiClient, fake: FakeWinet, coordinator: FakeCoordinator, switch, status: int
+) -> None:
+    """In alarm, the switch and the thermostat show off."""
+    fake.registers[2] = status
+    await api.poll()
+    assert not switch.is_on
+    assert InvictaClimate(coordinator, INVICTA_CLIMATES[0]).hvac_mode == HVACMode.OFF
+
+
+async def test_turn_on_in_alarm_asks_to_clear_it(
+    api: InvictaApiClient, fake: FakeWinet, switch
+) -> None:
+    """Turning on in alarm sends nothing and points to the Clear alarm button."""
+    fake.registers[2] = 8
+    await api.poll()
+    with pytest.raises(HomeAssistantError, match="clear the alarm first"):
+        await switch.async_turn_on()
+    assert commands(fake) == []
+
+
+async def test_turn_off_in_alarm_is_silent(api: InvictaApiClient, fake: FakeWinet, switch) -> None:
+    """Turning off a stove in alarm (shown off) sends nothing and raises nothing."""
+    fake.registers[2] = 8
+    await api.poll()
+    await switch.async_turn_off()
+    assert commands(fake) == []
+
+
+@pytest.mark.parametrize(
+    ("status", "available"), [(0, False), (4, False), (8, True), (9, True), (42, False)]
+)
+async def test_clear_button_available_only_in_alarm(
+    api: InvictaApiClient, fake: FakeWinet, clear_button, status: int, available: bool
+) -> None:
+    fake.registers[2] = status
+    await api.poll()
+    assert clear_button.available is available
+
+
+async def test_clear_button_clears_the_alarm(
+    api: InvictaApiClient, fake: FakeWinet, clear_button
+) -> None:
+    fake.registers[2] = 8
+    await api.poll()
+    await clear_button.async_press()
+    assert commands(fake) == [{"key": "022"}]
+    assert api.data.status == InvictaDeviceStatus.FINAL_CLEANING
+
+
+async def test_clear_button_after_the_alarm_ended(
+    api: InvictaApiClient, fake: FakeWinet, clear_button
+) -> None:
+    """Pressed just after the alarm ended: nothing is sent and the user is told."""
+    fake.registers[2] = 8
+    await api.poll()
+    fake.registers[2] = 0
+    with pytest.raises(HomeAssistantError, match="not in alarm"):
+        await clear_button.async_press()
+    assert commands(fake) == []

@@ -14,12 +14,13 @@ Control endpoints (standalone use), all POST with a JSON body:
   /_fake/registers {"2": 4, "3": 8}                              set raw register values
 and GET /_fake/stats returns request counters.
 """
+
 from __future__ import annotations
 
 import argparse
 import asyncio
-import json
 from dataclasses import dataclass, field
+import json
 from pathlib import Path
 from urllib.parse import parse_qsl
 
@@ -86,6 +87,7 @@ FAULT_MODES = (
     "drop",  # close the connection without answering
     "http_500",  # answer with HTTP 500
     "trailing_headers",  # act normally, but append a stray HTTP header block to the JSON body
+    "wrong_category",  # label the registers answer with another category number
 )
 
 # Seen on the real module (firmware 0.42) after a 022 toggle, on 2026-11-29: the
@@ -143,8 +145,14 @@ class FakeWinet:
     signal: int = 4
     auth_level: int = 0
     name: str = "NO NAME"
+    # Identifier given in the UDP discovery answer ("###discover", port 1025).
+    module_id: str = "WINET-0000F00D"
+    discovery_answers: bool = True
     webapp_dir: Path | None = None
     verbose: bool = False
+    # False: 022 is acknowledged but the status does not change, as a real stove
+    # that shows the effect of a toggle only a minute or more later.
+    react_to_toggle: bool = True
     registers: dict[int, int] = field(default_factory=lambda: dict(DEFAULT_REGISTERS))
     module_status: dict = field(default_factory=lambda: dict(STATUS_RESPONSE))
     requests: list[RequestRecord] = field(default_factory=list)
@@ -236,7 +244,9 @@ class FakeWinet:
             return web.Response(text=text, content_type="application/json")
         return web.json_response(payload)
 
-    async def _apply_fault(self, request: web.Request, fault: Fault | None) -> web.StreamResponse | None:
+    async def _apply_fault(
+        self, request: web.Request, fault: Fault | None
+    ) -> web.StreamResponse | None:
         """Return a faulty response, or None to answer normally."""
         if fault is None:
             return None
@@ -244,7 +254,9 @@ class FakeWinet:
             await asyncio.sleep(fault.delay)
             return None
         if fault.mode == "garbage":
-            return web.Response(text="File: '/ajax/get-registers' Not Found!", content_type="text/html")
+            return web.Response(
+                text="File: '/ajax/get-registers' Not Found!", content_type="text/html"
+            )
         if fault.mode == "http_500":
             return web.Response(status=500, text="Internal error")
         if fault.mode == "drop":
@@ -266,13 +278,16 @@ class FakeWinet:
                 return faulty
             if form.get("key") == KEY_CHANGE_STATUS:
                 status = self.registers[REG_STATUS]
-                self.registers[REG_STATUS] = (
-                    STATUS_WAIT_FOR_FLAME if status == STATUS_OFF else STATUS_FINAL_CLEANING
-                )
+                if self.react_to_toggle:
+                    self.registers[REG_STATUS] = (
+                        STATUS_WAIT_FOR_FLAME if status == STATUS_OFF else STATUS_FINAL_CLEANING
+                    )
                 return self._json_answer({"result": True}, fault)
             payload = self._registers_payload(int(form.get("category", 0) or 0))
             if fault is not None and fault.mode == "missing_register":
                 payload["params"] = [p for p in payload["params"] if p[0] != REG_STATUS]
+            if fault is not None and fault.mode == "wrong_category":
+                payload["cat"] = payload["cat"] + 100
             if fault is not None and fault.mode == "unknown_status":
                 payload["params"] = [
                     [reg, 42 if reg == REG_STATUS else value] for reg, value in payload["params"]
@@ -326,6 +341,25 @@ class FakeWinet:
     async def index(self, request: web.Request) -> web.StreamResponse:
         raise web.HTTPFound("/index.html")
 
+    async def start_discovery(
+        self, host: str = "127.0.0.1", port: int = 0
+    ) -> asyncio.DatagramTransport:
+        """Answer UDP discovery on host:port like a module; port 0 picks a free one."""
+        fake = self
+
+        class Responder(asyncio.DatagramProtocol):
+            def connection_made(self, transport: asyncio.BaseTransport) -> None:
+                self.transport = transport
+
+            def datagram_received(self, data: bytes, addr: tuple) -> None:
+                if data.strip() == b"###discover" and fake.discovery_answers:
+                    answer = f'WiNET {host} "{fake.module_id}"'
+                    self.transport.sendto(answer.encode("ascii"), addr)
+
+        loop = asyncio.get_running_loop()
+        transport, _ = await loop.create_datagram_endpoint(Responder, local_addr=(host, port))
+        return transport
+
     def make_app(self) -> web.Application:
         """Build the aiohttp application."""
         app = web.Application()
@@ -347,14 +381,39 @@ def main() -> None:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=18080)
     parser.add_argument("--model", type=int, default=1)
+    parser.add_argument("--name", default="NO NAME", help="module name (16 ASCII characters)")
+    parser.add_argument("--module-id", default="WINET-0000F00D", help="UDP discovery identifier")
+    parser.add_argument(
+        "--discovery-port", type=int, default=1025, help="UDP discovery port, 0 to disable"
+    )
     parser.add_argument(
         "--webapp-dir",
         type=Path,
         help="serve the module web UI from this directory (not shipped with this repository)",
     )
     args = parser.parse_args()
-    fake = FakeWinet(model=args.model, webapp_dir=args.webapp_dir, verbose=True)
-    web.run_app(fake.make_app(), host=args.host, port=args.port, print=None)
+    fake = FakeWinet(
+        model=args.model,
+        name=args.name,
+        module_id=args.module_id,
+        webapp_dir=args.webapp_dir,
+        verbose=True,
+    )
+    app = fake.make_app()
+    if args.discovery_port:
+
+        async def discovery(app: web.Application):
+            try:
+                transport = await fake.start_discovery(args.host, args.discovery_port)
+            except OSError as err:
+                print(f"UDP discovery disabled, port {args.discovery_port}: {err}", flush=True)
+                yield
+                return
+            yield
+            transport.close()
+
+        app.cleanup_ctx.append(discovery)
+    web.run_app(app, host=args.host, port=args.port, print=None)
 
 
 if __name__ == "__main__":

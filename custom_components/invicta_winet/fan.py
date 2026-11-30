@@ -1,0 +1,94 @@
+"""Room ventilation fan of the Invicta stove."""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any
+
+from homeassistant.components.fan import (
+    FanEntity,
+    FanEntityDescription,
+    FanEntityFeature,
+)
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+from .api import FAN_PERCENT_STEP, InvictaApiClient, InvictaApiData, fan_percent_to_raw
+from .const import LOGGER
+from .coordinator import InvictaConfigEntry
+from .entity import InvictaEntity
+
+
+@dataclass
+class InvictaFanRequiredKeysMixin:
+    """Required keys for fan entity."""
+
+    set_fn: Callable[[InvictaApiClient, int], Awaitable]
+    value_fn: Callable[[InvictaApiData], bool]
+
+
+@dataclass
+class InvictaFanEntityDescription(FanEntityDescription, InvictaFanRequiredKeysMixin):
+    """Describes a fan entity."""
+
+
+INVICTA_FANS: tuple[InvictaFanEntityDescription, ...] = (
+    InvictaFanEntityDescription(
+        key="fan",
+        set_fn=lambda api, speed: api.set_fan_speed(value=speed),
+        value_fn=lambda data: True,
+    ),
+)
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: InvictaConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """Set up the fan"""
+    coordinator = entry.runtime_data
+
+    async_add_entities(
+        InvictaFan(coordinator=coordinator, description=description) for description in INVICTA_FANS
+    )
+
+
+class InvictaFan(InvictaEntity, FanEntity):
+    """Room ventilation fan: 50 to 100 % in 5 % steps (register 55).
+
+    The stove has no way to stop this fan from here, so the entity is always on
+    and cannot be turned off.
+    """
+
+    entity_description: InvictaFanEntityDescription
+    _attr_supported_features = FanEntityFeature.SET_SPEED | FanEntityFeature.TURN_ON
+    # 5 % steps over 0..100: a request below 50 % sets the minimum (50 %).
+    _attr_speed_count = 100 // FAN_PERCENT_STEP
+
+    @property
+    def is_on(self) -> bool:
+        """The room fan cannot be switched off from the module."""
+        return True
+
+    @property
+    def percentage(self) -> int | None:
+        """Return the fan percentage shown by the web UI (50..100)."""
+        return self.coordinator.api.data.fan_percentage
+
+    async def async_set_percentage(self, percentage: int) -> None:
+        """Set the speed percentage of the fan."""
+        raw = fan_percent_to_raw(percentage)
+        LOGGER.debug("Setting fan to %s %% (raw %d)", percentage, raw)
+        await self.async_run(self.entity_description.set_fn(self.coordinator.api, raw))
+
+    async def async_turn_on(
+        self,
+        percentage: int | None = None,
+        preset_mode: str | None = None,
+        **kwargs: Any,
+    ) -> None:
+        """The fan is always on: only apply a requested percentage."""
+        if percentage is not None:
+            await self.async_set_percentage(percentage)

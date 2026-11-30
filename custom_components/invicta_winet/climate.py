@@ -1,0 +1,90 @@
+"""Invicta Climate Entities."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.climate import (
+    ClimateEntity,
+    ClimateEntityDescription,
+    ClimateEntityFeature,
+    HVACMode,
+)
+from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+from .const import (
+    LOGGER,
+    MAX_THERMOSTAT_TEMP,
+    MIN_THERMOSTAT_TEMP,
+)
+from .coordinator import InvictaConfigEntry
+from .entity import InvictaEntity
+
+INVICTA_CLIMATES: tuple[ClimateEntityDescription, ...] = (ClimateEntityDescription(key="climate"),)
+
+
+async def async_setup_entry(
+    hass: HomeAssistant,
+    entry: InvictaConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """Climate entity setup"""
+    coordinator = entry.runtime_data
+    async_add_entities(
+        InvictaClimate(
+            coordinator=coordinator,
+            description=description,
+        )
+        for description in INVICTA_CLIMATES
+    )
+
+
+class InvictaClimate(InvictaEntity, ClimateEntity):
+    """Invicta climate entity."""
+
+    entity_description: ClimateEntityDescription
+
+    _attr_hvac_modes = [HVACMode.HEAT, HVACMode.OFF]
+    _attr_min_temp = MIN_THERMOSTAT_TEMP
+    _attr_max_temp = MAX_THERMOSTAT_TEMP
+    _attr_supported_features = (
+        ClimateEntityFeature.TARGET_TEMPERATURE
+        | ClimateEntityFeature.TURN_ON
+        | ClimateEntityFeature.TURN_OFF
+    )
+    _attr_target_temperature_step = 0.5
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
+
+    @property
+    def hvac_mode(self) -> str:
+        """Return current hvac mode."""
+        # Same rule as the power switch: only status 0 is off; a command waiting for
+        # the stove's confirmation shows the requested state.
+        if self.coordinator.api.data.shown_on:
+            return HVACMode.HEAT
+        return HVACMode.OFF
+
+    async def async_set_temperature(self, **kwargs: Any) -> None:
+        """Set the target temperature (register 50)."""
+        await self.async_run(self.coordinator.api.set_temperature(kwargs[ATTR_TEMPERATURE]))
+
+    @property
+    def native_current_temperature(self) -> float:
+        """Return the current temperature."""
+        return float(self.coordinator.api.data.temperature_read)
+
+    @property
+    def native_target_temperature(self) -> float:
+        """Return target temperature."""
+        return float(self.coordinator.api.data.temperature_set)
+
+    async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
+        """HEAT turns the stove on, OFF turns it off (022 toggle, sent only when needed)."""
+        if hvac_mode == HVACMode.HEAT:
+            await self.async_set_power(True)
+        elif hvac_mode == HVACMode.OFF:
+            await self.async_set_power(False)
+        else:
+            LOGGER.warning("Unsupported HVAC mode %s", hvac_mode)

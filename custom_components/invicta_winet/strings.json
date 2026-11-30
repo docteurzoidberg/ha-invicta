@@ -1,0 +1,128 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "WiNET module",
+        "description": "WiNET modules found on the network. Pick the stove's module, or enter its address.",
+        "data": {
+          "module": "Module"
+        }
+      },
+      "manual": {
+        "title": "WiNET module",
+        "description": "IP address of the stove's WiNET Control module. Give it a fixed address on your router first.",
+        "data": {
+          "host": "IP address"
+        },
+        "data_description": {
+          "host": "For example 192.168.1.50, without http://."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The module does not answer, or its answer is not understood. Check the address and that the stove is powered.",
+      "no_discovery_answer": "The module does not answer the identification request (UDP port 1025). Check the address and that the stove is powered."
+    },
+    "abort": {
+      "already_configured": "This stove is already set up. Its address has been updated if it changed."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "on_off": {
+        "name": "Power on"
+      },
+      "heating": {
+        "name": "Heating"
+      },
+      "error_offline": {
+        "name": "Unknown status"
+      },
+      "alarm_extractor_malfunction": {
+        "name": "Extractor malfunction alarm"
+      },
+      "alarm_failed_ignition": {
+        "name": "Failed ignition alarm"
+      },
+      "alarm_no_pellets": {
+        "name": "No pellets alarm"
+      },
+      "alarm_open_pellet_compartment": {
+        "name": "Open pellet compartment alarm"
+      },
+      "alarm_thermal_safety": {
+        "name": "Thermal safety alarm"
+      },
+      "alarm_smoke_overtemp": {
+        "name": "Smoke over-temperature alarm"
+      },
+      "alarm_smoke_probe_failure": {
+        "name": "Smoke probe failure alarm"
+      },
+      "firmware_update": {
+        "name": "Firmware update"
+      }
+    },
+    "button": {
+      "clear_alarm": {
+        "name": "Clear alarm"
+      }
+    },
+    "climate": {
+      "climate": {
+        "name": "Thermostat"
+      }
+    },
+    "fan": {
+      "fan": {
+        "name": "Room fan"
+      }
+    },
+    "number": {
+      "power": {
+        "name": "Power control"
+      }
+    },
+    "sensor": {
+      "power_set": {
+        "name": "Power"
+      },
+      "temperature_set": {
+        "name": "Set point"
+      },
+      "temperature_read": {
+        "name": "Room temperature"
+      },
+      "status": {
+        "name": "Status"
+      },
+      "alarms": {
+        "name": "Alarms"
+      },
+      "name": {
+        "name": "Module name"
+      },
+      "host": {
+        "name": "Host"
+      },
+      "wifi_signal": {
+        "name": "Wi-Fi signal"
+      },
+      "product_model": {
+        "name": "Module model"
+      }
+    },
+    "switch": {
+      "on_off": {
+        "name": "On/off"
+      }
+    }
+  },
+  "selector": {
+    "module": {
+      "options": {
+        "manual": "Another module: enter its address"
+      }
+    }
+  }
+}

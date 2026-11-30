@@ -1,14 +1,14 @@
-"""Shared fixtures: a fake Winet module served on a local port, and API clients."""
+"""Shared fixtures: a fake Winet module served on a local port, and the API client."""
+
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
 
 import aiohttp
-import pytest
 from aiohttp import web
+import pytest
 
-from custom_components.invicta.api import InvictaApiClient
-from custom_components.invicta.winet.winet import WinetAPILocal
+from custom_components.invicta_winet.api import InvictaApiClient
 
 from .fake_winet import FakeWinet
 
@@ -32,6 +32,14 @@ async def stove_host(fake: FakeWinet) -> AsyncIterator[str]:
 
 
 @pytest.fixture
+async def discovery_port(fake: FakeWinet) -> AsyncIterator[int]:
+    """Answer UDP discovery for the fake module on a free local port."""
+    transport = await fake.start_discovery()
+    yield transport.get_extra_info("sockname")[1]
+    transport.close()
+
+
+@pytest.fixture
 async def session() -> AsyncIterator[aiohttp.ClientSession]:
     """Client session handed to the API, as Home Assistant does."""
     async with aiohttp.ClientSession() as client_session:
@@ -39,14 +47,12 @@ async def session() -> AsyncIterator[aiohttp.ClientSession]:
 
 
 @pytest.fixture
-async def winet(session: aiohttp.ClientSession, stove_host: str) -> WinetAPILocal:
-    """Low-level Winet client."""
-    return WinetAPILocal(session, stove_host)
+async def api(session: aiohttp.ClientSession, stove_host: str) -> InvictaApiClient:
+    """High-level API client."""
+    return InvictaApiClient(session, stove_host)
 
 
-@pytest.fixture
-async def api(session: aiohttp.ClientSession, stove_host: str) -> AsyncIterator[InvictaApiClient]:
-    """High-level API client; background polling is stopped after the test."""
-    client = InvictaApiClient(session, stove_host)
-    yield client
-    client.stop_background_polling()
+@pytest.fixture(autouse=True)
+def no_confirm_read_gap(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Read the status twice without waiting before a toggle (0.75 s on a real module)."""
+    monkeypatch.setattr("custom_components.invicta_winet.api.CONFIRM_READ_GAP", 0.0)

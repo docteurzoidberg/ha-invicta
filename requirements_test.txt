@@ -1,3 +1,4 @@
-homeassistant
+homeassistant==2026.11.3
 pytest
 pytest-asyncio
+aiopelletstove @ https://github.com/docteurzoidberg/aiowinet/archive/ea1880705928ef445609721f8a795e9082fe9aa7.zip

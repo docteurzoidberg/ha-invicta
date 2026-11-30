@@ -1,4 +1,4 @@
-Local control of pellet stoves fitted with a **WiNET Control** Wi-Fi module (tested on an Invicta Fontica 8):
+Local control of **Invicta pellet stoves** fitted with a **WiNET Control** Wi-Fi module (tested on a Fontica 8):
 thermostat, on/off, power, room fan, status, alarms and firmware update notice, polled every 5 seconds without any
 cloud.
 
@@ -6,8 +6,9 @@ cloud.
 ## Installation
 
 1. Click install, then restart Home Assistant.
-1. Go to **Settings** > **Devices & services** > **Add integration** and search for **Invicta**.
-1. Enter the IP address of the WiNET module (give it a fixed address on your router first).
+1. Go to **Settings** > **Devices & services** > **Add integration** and search for **Invicta WiNET**.
+1. Pick the stove's module among the modules found on the network, or enter its IP address (give it a fixed address
+   on your router first).
 
 {% endif %}
 

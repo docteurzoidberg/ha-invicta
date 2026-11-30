@@ -1,0 +1,128 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Module WiNET",
+        "description": "Modules WiNET trouvés sur le réseau. Choisissez celui du poêle, ou saisissez son adresse.",
+        "data": {
+          "module": "Module"
+        }
+      },
+      "manual": {
+        "title": "Module WiNET",
+        "description": "Adresse IP du module WiNET Control du poêle. Donnez-lui d'abord une adresse fixe sur votre box.",
+        "data": {
+          "host": "Adresse IP"
+        },
+        "data_description": {
+          "host": "Par exemple 192.168.1.50, sans http://."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Le module ne répond pas, ou sa réponse n'est pas comprise. Vérifiez l'adresse et que le poêle est sous tension.",
+      "no_discovery_answer": "Le module ne répond pas à la demande d'identification (port UDP 1025). Vérifiez l'adresse et que le poêle est sous tension."
+    },
+    "abort": {
+      "already_configured": "Ce poêle est déjà configuré. Son adresse a été mise à jour si elle avait changé."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "on_off": {
+        "name": "Allumé"
+      },
+      "heating": {
+        "name": "Chauffe"
+      },
+      "error_offline": {
+        "name": "État inconnu"
+      },
+      "alarm_extractor_malfunction": {
+        "name": "Alarme défaut de l'extracteur"
+      },
+      "alarm_failed_ignition": {
+        "name": "Alarme échec d'allumage"
+      },
+      "alarm_no_pellets": {
+        "name": "Alarme plus de granulés"
+      },
+      "alarm_open_pellet_compartment": {
+        "name": "Alarme trappe à granulés ouverte"
+      },
+      "alarm_thermal_safety": {
+        "name": "Alarme sécurité thermique"
+      },
+      "alarm_smoke_overtemp": {
+        "name": "Alarme surchauffe des fumées"
+      },
+      "alarm_smoke_probe_failure": {
+        "name": "Alarme panne de la sonde des fumées"
+      },
+      "firmware_update": {
+        "name": "Mise à jour du firmware"
+      }
+    },
+    "button": {
+      "clear_alarm": {
+        "name": "Effacer l'alarme"
+      }
+    },
+    "climate": {
+      "climate": {
+        "name": "Thermostat"
+      }
+    },
+    "fan": {
+      "fan": {
+        "name": "Ventilation"
+      }
+    },
+    "number": {
+      "power": {
+        "name": "Réglage de puissance"
+      }
+    },
+    "sensor": {
+      "power_set": {
+        "name": "Puissance"
+      },
+      "temperature_set": {
+        "name": "Consigne"
+      },
+      "temperature_read": {
+        "name": "Température ambiante"
+      },
+      "status": {
+        "name": "État"
+      },
+      "alarms": {
+        "name": "Alarmes"
+      },
+      "name": {
+        "name": "Nom du module"
+      },
+      "host": {
+        "name": "Adresse"
+      },
+      "wifi_signal": {
+        "name": "Signal Wi-Fi"
+      },
+      "product_model": {
+        "name": "Modèle du module"
+      }
+    },
+    "switch": {
+      "on_off": {
+        "name": "Marche/arrêt"
+      }
+    }
+  },
+  "selector": {
+    "module": {
+      "options": {
+        "manual": "Autre module : saisir son adresse"
+      }
+    }
+  }
+}
