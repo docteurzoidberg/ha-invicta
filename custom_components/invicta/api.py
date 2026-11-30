@@ -5,7 +5,7 @@ from enum import Enum
 import time
 import aiohttp
 
-from custom_components.invicta.winet.exceptions import WinetResponseError
+from custom_components.invicta.winet.exceptions import WinetError, WinetResponseError
 from custom_components.invicta.winet.model import WinetGetRegisterResult
 from custom_components.invicta.winet.winet import REQUEST_TIMEOUT, WinetAPILocal
 from custom_components.invicta.winet.const import (
@@ -20,6 +20,15 @@ from .const import LOGGER, MAX_THERMOSTAT_TEMP, MIN_THERMOSTAT_TEMP
 
 # Longest wait between two polling attempts while the module keeps failing.
 MAX_RETRY_DELAY = 60.0
+
+# Seconds between two reads of the module status (firmware version and update flag),
+# and before a new attempt when a read failed.
+MODULE_STATUS_INTERVAL = 3600.0
+MODULE_STATUS_RETRY = 300.0
+
+# Seconds during which a new 022 toggle is refused while the status has not changed
+# since the last one: 022 flips on/off, so a second press could undo the first.
+TOGGLE_SETTLE_SECONDS = 30.0
 
 
 def clamp(value, valuemin, valuemax):
@@ -138,6 +147,9 @@ class InvictaApiData:
         self.temperature_set = 0.0
         self.power_set = 0
         self.fan_speed = 0
+        # From /ajax/get-status, read once an hour; None until the first read.
+        self.firmware_version: str | None = None
+        self.firmware_update: bool | None = None
 
     def update(self, newdata: WinetGetRegisterResult, decode: bool = True):
         """Update or add data to rawdata"""
@@ -344,6 +356,9 @@ class InvictaApiClient:
         self._winetclient = WinetAPILocal(session, host, timeout=request_timeout)
         self._should_poll_in_background = False
         self._bg_task: Task | None = None
+        self._toggle_sent_at: float | None = None
+        self._module_status_due = 0.0
+        self._toggle_status: InvictaDeviceStatus | None = None
 
         self.stove_ip = host
         self.is_polling_in_background = False
@@ -462,13 +477,38 @@ class InvictaApiClient:
         if not self.data.is_off:
             return
         LOGGER.debug("Turn stove on")
-        await self._winetclient.get_registers(WinetRegisterKey.CHANGE_STATUS)
+        await self._send_toggle()
 
     async def turn_off(self):
-        """Turn off the stove (022 is a toggle: never sent while the status is unknown)."""
-        if not self.data.is_on:
+        """Turn off the stove (022 is a toggle: never sent while the status is unknown).
+
+        Nothing is sent during the final cleaning: the stove is already shutting down,
+        and a toggle could start it again.
+        """
+        if not self.data.is_on or self.data.status == InvictaDeviceStatus.FINAL_CLEANING:
             return
         LOGGER.debug("Turn stove off")
+        await self._send_toggle()
+
+    def _toggle_pending(self) -> bool:
+        """Was a toggle sent recently, with no status change seen since?"""
+        return (
+            self._toggle_sent_at is not None
+            and time.monotonic() - self._toggle_sent_at < TOGGLE_SETTLE_SECONDS
+            and self.data.status == self._toggle_status
+        )
+
+    async def _send_toggle(self) -> None:
+        """Send the 022 on/off toggle, unless the previous one has not been seen yet."""
+        if self._toggle_pending():
+            LOGGER.warning(
+                "On/off command ignored: the previous one was sent %.0fs ago and the stove "
+                "status has not changed yet",
+                time.monotonic() - self._toggle_sent_at,
+            )
+            return
+        self._toggle_sent_at = time.monotonic()
+        self._toggle_status = self.data.status
         await self._winetclient.get_registers(WinetRegisterKey.CHANGE_STATUS)
 
     async def poll(self) -> None:
@@ -477,6 +517,28 @@ class InvictaApiClient:
         self._data.update(newdata=result, decode=False)
         result = await self._read_category(WinetRegisterCategory.POLL_CATEGORY_11)
         self._data.update(newdata=result)
+        if time.monotonic() >= self._module_status_due:
+            await self._read_module_status()
+
+    async def _read_module_status(self) -> None:
+        """Read the firmware version and update flag; a failure only delays the next read."""
+        # Set before the request, so that a concurrent poll does not read it twice.
+        self._module_status_due = time.monotonic() + MODULE_STATUS_RETRY
+        try:
+            status = await self._winetclient.get_status()
+        except WinetError as exc:
+            LOGGER.debug("Reading the module status failed: %s", exc)
+            return
+        self._module_status_due = time.monotonic() + MODULE_STATUS_INTERVAL
+        version = status.get("fwVer")
+        self._data.firmware_version = str(version) if version is not None else None
+        update = status.get("fwUpdate")
+        self._data.firmware_update = update if isinstance(update, bool) else None
+        LOGGER.debug(
+            "Module firmware %s, update available: %s",
+            self._data.firmware_version,
+            self._data.firmware_update,
+        )
 
     async def _read_category(self, category: WinetRegisterCategory) -> WinetGetRegisterResult:
         """Read one register category; a command acknowledgement instead of registers is an error."""

@@ -75,10 +75,15 @@ class WinetAPILocal:
         except (aiohttp.ClientError, OSError, TimeoutError) as exc:
             raise WinetConnectionError(f"Cannot reach {url}: {exc!r}") from exc
 
+        # The module sometimes appends the start of a second HTTP response after the
+        # JSON body (seen after a 022 toggle): decode the leading JSON value only.
+        text = body.lstrip()
         try:
-            json_data = json.loads(body)
+            json_data, end = json.JSONDecoder().raw_decode(text)
         except JSONDecodeError as exc:
             raise WinetResponseError(f"{url} answered a non-JSON body: {body[:80]!r}") from exc
+        if text[end:].strip():
+            LOGGER.debug("Ignored trailing data after the JSON body: %r", text[end:][:80])
         if not isinstance(json_data, dict):
             raise WinetResponseError(f"{url} answered an unexpected body: {body[:80]!r}")
         LOGGER.debug("Received: %s", json_data)
@@ -107,6 +112,10 @@ class WinetAPILocal:
             return WinetGetRegisterResult(**json_data)
         except ValidationError as exc:
             raise WinetResponseError(f"Cannot parse registers: {json_data}") from exc
+
+    async def get_status(self) -> dict[str, Any]:
+        """Read the module status (status.html): firmware version, update flag, network."""
+        return await self._post("get-status", {})
 
     async def set_register(
         self, registerid: WinetRegister, value: int, key="002", memory=1

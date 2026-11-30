@@ -36,7 +36,7 @@ async def test_poll_decodes_registers(api: InvictaApiClient, fake: FakeWinet) ->
     await api.poll()
 
     data = api.data
-    assert [r.form.get("category") for r in fake.requests] == ["2", "11"]
+    assert [r.form.get("category") for r in fake.requests_to("/ajax/get-registers")] == ["2", "11"]
     assert data.temperature_read == 19.0
     assert data.temperature_set == 20.5
     assert data.power_set == 2
@@ -166,7 +166,9 @@ async def test_turn_on(api: InvictaApiClient, fake: FakeWinet, status: int, togg
     assert [r.form for r in fake.requests] == ([{"key": "022"}] if toggles else [])
 
 
-@pytest.mark.parametrize(("status", "toggles"), [(0, False), (4, True), (7, True), (8, True), (9, True), (42, False)])
+@pytest.mark.parametrize(
+    ("status", "toggles"), [(0, False), (4, True), (6, False), (7, True), (8, True), (9, True), (42, False)]
+)
 async def test_turn_off(api: InvictaApiClient, fake: FakeWinet, status: int, toggles: bool) -> None:
     """Turning off sends the 022 toggle only when the stove is not off."""
     fake.registers[2] = status
@@ -174,6 +176,51 @@ async def test_turn_off(api: InvictaApiClient, fake: FakeWinet, status: int, tog
     fake.requests.clear()
     await api.turn_off()
     assert [r.form for r in fake.requests] == ([{"key": "022"}] if toggles else [])
+
+
+async def test_repeated_turn_off_sends_one_toggle(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """A second press before the status changes must not send 022 again (it would undo the first)."""
+    fake.registers[2] = 8  # alarm: the stove does not leave this state after 022
+    await api.poll()
+    fake.requests.clear()
+    await api.turn_off()
+    await api.poll()
+    await api.turn_off()
+    toggles = [r for r in fake.requests if r.form == {"key": "022"}]
+    assert len(toggles) == 1
+
+
+async def test_toggle_allowed_after_status_change(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """Once the status has changed, the next command is sent at once."""
+    fake.registers[2] = 0
+    await api.poll()
+    await api.turn_on()  # fake: off -> waiting for flame
+    await api.poll()
+    fake.requests.clear()
+    await api.turn_off()
+    assert [r.form for r in fake.requests] == [{"key": "022"}]
+
+
+async def test_toggle_allowed_after_settle_time(
+    api: InvictaApiClient, fake: FakeWinet, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """With no status change, a new command is accepted once the settle time is over."""
+    monkeypatch.setattr("custom_components.invicta.api.TOGGLE_SETTLE_SECONDS", 0.0)
+    fake.registers[2] = 8
+    await api.poll()
+    fake.requests.clear()
+    await api.turn_off()
+    await api.turn_off()
+    assert [r.form for r in fake.requests] == [{"key": "022"}, {"key": "022"}]
+
+
+async def test_turn_off_with_stray_headers(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """The answer seen on the real stove on 2026-11-29 no longer raises."""
+    fake.registers[2] = 8
+    await api.poll()
+    fake.add_fault("trailing_headers")
+    await api.turn_off()
+    assert fake.registers[2] == 6
 
 
 # ----- background polling loop -----
@@ -246,3 +293,33 @@ async def test_background_polling_recovers(api: InvictaApiClient, fake: FakeWine
     await asyncio.sleep(0.5)
     assert api.failed_poll_attempts == 0
     assert api.data.status == InvictaDeviceStatus.STANDBY
+
+
+# ----- module status (firmware) -----
+
+
+async def test_poll_reads_firmware_status(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """The first poll also reads the firmware version and the update flag."""
+    fake.module_status["fwUpdate"] = True
+    await api.poll()
+    assert api.data.firmware_version == "0.42"
+    assert api.data.firmware_update is True
+    assert len(fake.requests_to("/ajax/get-status")) == 1
+
+
+async def test_firmware_status_read_once_an_hour(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """Later polls do not read the module status again before the interval is over."""
+    await api.poll()
+    await api.poll()
+    await api.poll()
+    assert len(fake.requests_to("/ajax/get-status")) == 1
+
+
+async def test_firmware_status_failure_keeps_polling(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """A failed status read leaves the update flag unknown and does not fail the poll."""
+    fake.add_fault("slow", count=2, delay=0.0)  # both register reads answer normally
+    fake.add_fault("http_500")  # the status read fails
+    await api.poll()
+    assert api.data.status == InvictaDeviceStatus.STANDBY
+    assert api.data.firmware_update is None
+    assert api.data.firmware_version is None

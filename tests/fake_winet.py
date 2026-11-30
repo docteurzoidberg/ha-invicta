@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import parse_qsl
@@ -84,6 +85,13 @@ FAULT_MODES = (
     "slow",  # wait `delay` seconds before answering
     "drop",  # close the connection without answering
     "http_500",  # answer with HTTP 500
+    "trailing_headers",  # act normally, but append a stray HTTP header block to the JSON body
+)
+
+# Seen on the real module (firmware 0.42) after a 022 toggle, on 2026-11-29: the
+# JSON acknowledgement followed by the start of a second HTTP response.
+STRAY_HEADERS = (
+    "HTTP/1.1 200 OK\r\nServer: NetSoftware-httpd/0.3\r\nContent-Type: application/json\r\n\r\n"
 )
 
 STATUS_RESPONSE = {
@@ -138,6 +146,7 @@ class FakeWinet:
     webapp_dir: Path | None = None
     verbose: bool = False
     registers: dict[int, int] = field(default_factory=lambda: dict(DEFAULT_REGISTERS))
+    module_status: dict = field(default_factory=lambda: dict(STATUS_RESPONSE))
     requests: list[RequestRecord] = field(default_factory=list)
     faults: list[Fault] = field(default_factory=list)
     in_flight: int = 0
@@ -219,6 +228,14 @@ class FakeWinet:
     def _end(self) -> None:
         self.in_flight -= 1
 
+    @staticmethod
+    def _json_answer(payload: dict, fault: Fault | None) -> web.Response:
+        """Answer with a JSON body, followed by stray headers for the trailing_headers fault."""
+        if fault is not None and fault.mode == "trailing_headers":
+            text = json.dumps(payload, separators=(",", ":")) + STRAY_HEADERS
+            return web.Response(text=text, content_type="application/json")
+        return web.json_response(payload)
+
     async def _apply_fault(self, request: web.Request, fault: Fault | None) -> web.StreamResponse | None:
         """Return a faulty response, or None to answer normally."""
         if fault is None:
@@ -252,7 +269,7 @@ class FakeWinet:
                 self.registers[REG_STATUS] = (
                     STATUS_WAIT_FOR_FLAME if status == STATUS_OFF else STATUS_FINAL_CLEANING
                 )
-                return web.json_response({"result": True})
+                return self._json_answer({"result": True}, fault)
             payload = self._registers_payload(int(form.get("category", 0) or 0))
             if fault is not None and fault.mode == "missing_register":
                 payload["params"] = [p for p in payload["params"] if p[0] != REG_STATUS]
@@ -260,7 +277,7 @@ class FakeWinet:
                 payload["params"] = [
                     [reg, 42 if reg == REG_STATUS else value] for reg, value in payload["params"]
                 ]
-            return web.json_response(payload)
+            return self._json_answer(payload, fault)
         finally:
             self._end()
 
@@ -268,11 +285,12 @@ class FakeWinet:
         """POST /ajax/set-register: key=002&memory=1&regId=R&value=V."""
         form = await self._begin(request)
         try:
-            faulty = await self._apply_fault(request, self._next_fault())
+            fault = self._next_fault()
+            faulty = await self._apply_fault(request, fault)
             if faulty is not None:
                 return faulty
             self.registers[int(form["regId"])] = int(form["value"])
-            return web.json_response({"result": True})
+            return self._json_answer({"result": True}, fault)
         finally:
             self._end()
 
@@ -280,7 +298,10 @@ class FakeWinet:
         """POST /ajax/get-status: module status (status.html)."""
         await self._begin(request)
         try:
-            return web.json_response(STATUS_RESPONSE)
+            faulty = await self._apply_fault(request, self._next_fault())
+            if faulty is not None:
+                return faulty
+            return web.json_response(self.module_status)
         finally:
             self._end()
 

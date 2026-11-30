@@ -74,13 +74,12 @@ class InvictaDataUpdateCoordinator(DataUpdateCoordinator[InvictaApiData]):
 
     @property
     def device_info(self) -> DeviceInfo:
-        # DRZOID: how to get the sw version?
         """Return the device info."""
         return DeviceInfo(
             manufacturer="Invicta",
             model="Fontica 8",
             name=self.read_api.data.name,
             identifiers={("Invicta", f"{self.read_api.data.model}]")},
-            sw_version="1.0",
+            sw_version=self.read_api.data.firmware_version,
             configuration_url=f"http://{self._api.stove_ip}/",
         )

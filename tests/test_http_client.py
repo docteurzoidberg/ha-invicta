@@ -27,8 +27,9 @@ async def test_requests_use_the_given_session(stove_host: str, fake: FakeWinet) 
         api = InvictaApiClient(session, stove_host)
         await api.poll()
         await api.set_power(3)
-    assert started == 3
-    assert len(fake.requests) == 3
+    # Categories 2 and 11, the module status (first poll only) and the write.
+    assert started == 4
+    assert len(fake.requests) == 4
 
 
 async def test_concurrent_calls_never_overlap(api: InvictaApiClient, fake: FakeWinet) -> None:
@@ -41,7 +42,8 @@ async def test_concurrent_calls_never_overlap(api: InvictaApiClient, fake: FakeW
         api.set_fan_speed(5),
         api.poll(),
     )
-    assert len(fake.requests) == 7
+    # 2 x 2 register reads, 1 module status read (not repeated by the second poll), 3 writes.
+    assert len(fake.requests) == 8
     assert fake.overlaps == 0
 
 

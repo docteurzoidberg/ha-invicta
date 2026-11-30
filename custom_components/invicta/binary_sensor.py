@@ -24,7 +24,7 @@ from .api import InvictaApiData
 class InvictaBinarySensorRequiredKeysMixin:
     """Mixin for required keys."""
 
-    value_fn: Callable[[InvictaApiData], bool]
+    value_fn: Callable[[InvictaApiData], bool | None]
 
 
 @dataclass
@@ -97,6 +97,14 @@ INVICTA_BINARY_SENSORS: tuple[InvictaBinarySensorEntityDescription, ...] = (
         device_class=BinarySensorDeviceClass.PROBLEM,
     ),
     InvictaBinarySensorEntityDescription(
+        key="firmware_update",
+        name="Firmware update",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        # None (unknown) until the module status has been read.
+        value_fn=lambda data: data.firmware_update,
+        device_class=BinarySensorDeviceClass.UPDATE,
+    ),
+    InvictaBinarySensorEntityDescription(
         key="alarm_smoke_probe_failure",
         name="Smoke probe failure Alarm",
         entity_category=EntityCategory.DIAGNOSTIC,
@@ -126,6 +134,6 @@ class InvictaBinarySensor(InvictaEntity, BinarySensorEntity):
     entity_description: InvictaBinarySensorEntityDescription
 
     @property
-    def is_on(self) -> bool:
+    def is_on(self) -> bool | None:
         """Use this to get the correct value."""
         return self.entity_description.value_fn(self.coordinator.read_api.data)

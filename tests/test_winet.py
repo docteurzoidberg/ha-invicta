@@ -53,3 +53,21 @@ async def test_toggle_status(winet: WinetAPILocal, fake: FakeWinet) -> None:
     (request,) = fake.requests_to("/ajax/get-registers")
     assert request.form == {"key": "022"}
     assert fake.registers[2] == 1
+
+
+async def test_toggle_answer_with_stray_headers(winet: WinetAPILocal, fake: FakeWinet) -> None:
+    """The real module may append a second HTTP header block to the 022 acknowledgement."""
+    fake.add_fault("trailing_headers")
+
+    assert await winet.get_registers(WinetRegisterKey.CHANGE_STATUS) is None
+    assert fake.registers[2] == 6  # the toggle was applied (stand-by -> final cleaning)
+
+
+async def test_read_answer_with_stray_headers(winet: WinetAPILocal, fake: FakeWinet) -> None:
+    """Trailing data after the JSON body of a read is ignored as well."""
+    fake.add_fault("trailing_headers")
+
+    result = await winet.get_registers(
+        WinetRegisterKey.POLL_DATA, WinetRegisterCategory.POLL_CATEGORY_2
+    )
+    assert dict(result.params)[2] == 7
