@@ -7,17 +7,19 @@ from homeassistant.const import ATTR_TEMPERATURE
 from homeassistant.exceptions import HomeAssistantError
 import pytest
 
-from custom_components.invicta.api import (
+from custom_components.invicta_winet.api import (
     InvictaApiClient,
     InvictaDeviceStatus,
     fan_percent_to_raw,
     fan_raw_to_percent,
 )
-from custom_components.invicta.climate import INVICTA_CLIMATES, InvictaClimate
-from custom_components.invicta.fan import INVICTA_FANS, InvictaFan
-from custom_components.invicta.sensor import Invicta_SENSORS
+from custom_components.invicta_winet.climate import INVICTA_CLIMATES, InvictaClimate
+from custom_components.invicta_winet.fan import INVICTA_FANS, InvictaFan
+from custom_components.invicta_winet.sensor import Invicta_SENSORS
 
 from .fake_winet import FakeWinet
+
+MODULE_ID = "WINET-0000F00D"
 
 
 class FakeCoordinator(SimpleNamespace):
@@ -31,7 +33,9 @@ class FakeCoordinator(SimpleNamespace):
 @pytest.fixture
 async def coordinator(api: InvictaApiClient) -> FakeCoordinator:
     await api.poll()
-    return FakeCoordinator(api=api, data=api.data, device_info=None, refreshes=0)
+    return FakeCoordinator(
+        api=api, data=api.data, device_info=None, refreshes=0, module_id=MODULE_ID
+    )
 
 
 def commands(fake: FakeWinet) -> list[dict[str, str]]:
@@ -58,7 +62,9 @@ async def test_thermostat_mode_turns_stove_on_and_off(
     """HEAT and OFF send the 022 toggle, only when the stove is in the other state."""
     fake.registers[2] = status
     await api.poll()
-    coordinator = FakeCoordinator(api=api, data=api.data, device_info=None, refreshes=0)
+    coordinator = FakeCoordinator(
+        api=api, data=api.data, device_info=None, refreshes=0, module_id=MODULE_ID
+    )
     climate = InvictaClimate(coordinator, INVICTA_CLIMATES[0])
     fake.requests.clear()
     await climate.async_set_hvac_mode(mode)
@@ -163,7 +169,7 @@ async def test_alarms_sensor(
 
 @pytest.fixture
 def switch(coordinator: FakeCoordinator):
-    from custom_components.invicta.switch import INVICTA_SWITCHES, InvictaSwitch
+    from custom_components.invicta_winet.switch import INVICTA_SWITCHES, InvictaSwitch
 
     return InvictaSwitch(coordinator, INVICTA_SWITCHES[0])
 
@@ -230,7 +236,7 @@ async def test_already_in_the_requested_state_is_silent(
 
 @pytest.fixture
 def clear_button(coordinator: FakeCoordinator):
-    from custom_components.invicta.button import CLEAR_ALARM, InvictaClearAlarmButton
+    from custom_components.invicta_winet.button import CLEAR_ALARM, InvictaClearAlarmButton
 
     button = InvictaClearAlarmButton(coordinator, CLEAR_ALARM)
     button.coordinator.last_update_success = True

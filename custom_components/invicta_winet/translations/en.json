@@ -1,7 +1,14 @@
 {
   "config": {
     "step": {
-      "manual_device_entry": {
+      "user": {
+        "title": "WiNET module",
+        "description": "WiNET modules found on the network. Pick the stove's module, or enter its address.",
+        "data": {
+          "module": "Module"
+        }
+      },
+      "manual": {
         "title": "WiNET module",
         "description": "IP address of the stove's WiNET Control module. Give it a fixed address on your router first.",
         "data": {
@@ -13,10 +20,11 @@
       }
     },
     "error": {
-      "cannot_connect": "The module does not answer, or its answer is not understood. Check the address and that the stove is powered."
+      "cannot_connect": "The module does not answer, or its answer is not understood. Check the address and that the stove is powered.",
+      "no_discovery_answer": "The module does not answer the identification request (UDP port 1025). Check the address and that the stove is powered."
     },
     "abort": {
-      "already_configured": "This stove (or another of the same module model) is already set up."
+      "already_configured": "This stove is already set up. Its address has been updated if it changed."
     }
   },
   "entity": {
@@ -107,6 +115,13 @@
     "switch": {
       "on_off": {
         "name": "On/off"
+      }
+    }
+  },
+  "selector": {
+    "module": {
+      "options": {
+        "manual": "Another module: enter its address"
       }
     }
   }

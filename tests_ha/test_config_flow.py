@@ -1,40 +1,89 @@
-"""Adding a stove from the user interface."""
+"""Adding a stove from the user interface: discovered module or address."""
 
 from __future__ import annotations
 
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.invicta.const import DOMAIN
+from custom_components.invicta_winet.const import DOMAIN
+from tests.fake_winet import FakeWinet
 
-# The module model, as the entries of existing installations are identified.
-UNIQUE_ID = "L023 - 1"
+MODULE_ID = "WINET-0000F00D"
+
+
+@pytest.fixture(autouse=True)
+def discovery(monkeypatch: pytest.MonkeyPatch, discovery_port: int, stove_host: str) -> None:
+    """Discovery and identification reach the fake module's UDP responder."""
+    monkeypatch.setattr(
+        "custom_components.invicta_winet.config_flow.DISCOVERY_PORT", discovery_port
+    )
+    # The fake serves HTTP on a free port, not on port 80 of the address that answered.
+    monkeypatch.setattr(
+        "custom_components.invicta_winet.config_flow.discovered_host", lambda module: stove_host
+    )
 
 
 async def start(hass: HomeAssistant) -> dict:
-    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "manual_device_entry"
-    return result
+    return await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
 
 
-async def test_add_a_stove(hass: HomeAssistant, stove_host: str) -> None:
-    """The address is cleaned up; the entry is identified by the module model."""
+async def test_pick_a_discovered_module(hass: HomeAssistant, stove_host: str) -> None:
     result = await start(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    options = result["data_schema"].schema["module"].config["options"]
+    assert [o["value"] for o in options] == [MODULE_ID, "manual"]
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"module": MODULE_ID}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == f"Invicta {MODULE_ID}"
+    assert result["data"] == {"host": stove_host}
+    assert result["result"].unique_id == MODULE_ID
+    await hass.async_block_till_done()
+
+
+async def test_enter_an_address(hass: HomeAssistant, stove_host: str, fake: FakeWinet) -> None:
+    """Nothing discovered: the address form; the address is cleaned up."""
+    fake.discovery_answers = False
+    fake.name = "Poele salon"
+    result = await start(hass)
+    assert result["step_id"] == "manual"
+    fake.discovery_answers = True
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"host": f" http://{stove_host}/ "}
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["title"] == stove_host
+    assert result["title"] == "Poele salon"
     assert result["data"] == {"host": stove_host}
-    assert result["result"].unique_id == UNIQUE_ID
+    assert result["result"].unique_id == MODULE_ID
     await hass.async_block_till_done()
 
 
-async def test_module_does_not_answer(hass: HomeAssistant) -> None:
+async def test_choose_to_enter_an_address(hass: HomeAssistant) -> None:
     result = await start(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"module": "manual"})
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "manual"
+
+
+async def test_no_discovery_answer(hass: HomeAssistant, stove_host: str, fake: FakeWinet) -> None:
+    fake.discovery_answers = False
+    result = await start(hass)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": stove_host})
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "no_discovery_answer"}
+
+
+async def test_module_does_not_answer(hass: HomeAssistant, fake: FakeWinet) -> None:
+    """Discovery answers, the register read does not."""
+    fake.discovery_answers = False
+    result = await start(hass)
+    fake.discovery_answers = True
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"host": "127.0.0.1:9"}
     )
@@ -42,19 +91,16 @@ async def test_module_does_not_answer(hass: HomeAssistant) -> None:
     assert result["errors"] == {"base": "cannot_connect"}
 
 
-async def test_same_model_already_configured(hass: HomeAssistant, stove_host: str) -> None:
-    """An existing entry is never moved to another address: the flow stops."""
-    MockConfigEntry(domain=DOMAIN, data={"host": "10.0.0.2"}, unique_id=UNIQUE_ID).add_to_hass(hass)
+async def test_known_stove_gets_its_new_address(
+    hass: HomeAssistant, stove_host: str, fake: FakeWinet
+) -> None:
+    """The same module at another address: the entry takes the new address."""
+    entry = MockConfigEntry(domain=DOMAIN, data={"host": "10.0.0.2"}, unique_id=MODULE_ID)
+    entry.add_to_hass(hass)
     result = await start(hass)
+    # Already set up: not offered by discovery, so the address form comes.
+    assert result["step_id"] == "manual"
     result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": stove_host})
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
-    assert hass.config_entries.async_entries(DOMAIN)[0].data == {"host": "10.0.0.2"}
-
-
-async def test_same_address_already_configured(hass: HomeAssistant, stove_host: str) -> None:
-    MockConfigEntry(domain=DOMAIN, data={"host": stove_host}, unique_id=UNIQUE_ID).add_to_hass(hass)
-    result = await start(hass)
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"host": stove_host})
-    assert result["type"] is FlowResultType.ABORT
-    assert result["reason"] == "already_configured"
+    assert entry.data == {"host": stove_host}

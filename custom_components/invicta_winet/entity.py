@@ -29,11 +29,10 @@ class InvictaEntity(CoordinatorEntity[InvictaDataUpdateCoordinator]):
         super().__init__(coordinator=coordinator)
         self.entity_description = description
         # Names are translated (strings.json, entity.<platform>.<key>) and shown after the
-        # device name. Entity IDs of existing installations are kept by the registry.
+        # device name.
         self._attr_translation_key = description.key
-
-        # no serial number. generate unique id ?
-        self._attr_unique_id = f"{description.key}_{coordinator.api.data.model}"
+        # The entry is identified by the module's WINET-… identifier (UDP discovery).
+        self._attr_unique_id = f"{description.key}_{coordinator.module_id}"
         # Configure the Device Info
         self._attr_device_info = self.coordinator.device_info
 

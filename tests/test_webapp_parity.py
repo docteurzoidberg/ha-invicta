@@ -18,7 +18,7 @@ bodies with the standard form Content-Type, which module firmware 0.42 accepts
 (verified on 2026-11-30), and reads each written register back.
 """
 
-from custom_components.invicta.api import InvictaApiClient
+from custom_components.invicta_winet.api import InvictaApiClient
 
 from .fake_winet import FakeWinet
 

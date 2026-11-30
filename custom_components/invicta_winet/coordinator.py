@@ -91,13 +91,20 @@ class InvictaDataUpdateCoordinator(DataUpdateCoordinator[InvictaApiData]):
         return self._api
 
     @property
+    def module_id(self) -> str:
+        """WINET-… identifier of the module, the unique ID of the entry."""
+        assert self.config_entry.unique_id is not None
+        return self.config_entry.unique_id
+
+    @property
     def device_info(self) -> DeviceInfo:
         """Return the device info."""
         return DeviceInfo(
             manufacturer="Invicta",
             model="Fontica 8",
             name=self.api.data.name,
-            identifiers={("Invicta", f"{self.api.data.model}]")},
+            identifiers={(DOMAIN, self.module_id)},
+            serial_number=self.module_id,
             sw_version=self.api.data.firmware_version,
             configuration_url=f"http://{self._api.stove_ip}/",
         )

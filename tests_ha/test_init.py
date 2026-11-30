@@ -8,15 +8,17 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.invicta.const import DOMAIN
+from custom_components.invicta_winet.const import DOMAIN
 from tests.fake_winet import FakeWinet
 
-UNIQUE_ID = "L023 - 1"
-MODEL = "WinetProductModel.L023_1"
+from .conftest import serve
+
+MODULE_ID = "WINET-0000F00D"
+MODEL = MODULE_ID  # entity unique IDs end with the module identifier
 
 
-def entry_for(host: str) -> MockConfigEntry:
-    return MockConfigEntry(domain=DOMAIN, data={"host": host}, unique_id=UNIQUE_ID, title=host)
+def entry_for(host: str, module_id: str = MODULE_ID) -> MockConfigEntry:
+    return MockConfigEntry(domain=DOMAIN, data={"host": host}, unique_id=module_id, title=host)
 
 
 async def test_setup_and_unload(hass: HomeAssistant, stove_host: str) -> None:
@@ -76,3 +78,33 @@ async def test_alarm_state_in_home_assistant(
 
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_two_stoves_of_the_same_model(
+    hass: HomeAssistant, stove_host: str, fake: FakeWinet
+) -> None:
+    """Two modules of the same model are set up side by side and driven separately."""
+    second = FakeWinet(name="Second stove", module_id="WINET-00000002")
+    async with serve(second) as second_host:
+        first_entry = entry_for(stove_host)
+        second_entry = entry_for(second_host, "WINET-00000002")
+        for entry in (first_entry, second_entry):
+            entry.add_to_hass(hass)
+            assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert first_entry.state is ConfigEntryState.LOADED
+        assert second_entry.state is ConfigEntryState.LOADED
+
+        registry = er.async_get(hass)
+        assert len(registry.entities) == 50
+        button = registry.async_get_entity_id("button", DOMAIN, "clear_alarm_WINET-00000002")
+        second.registers[2] = 8
+        await second_entry.runtime_data.async_refresh()
+        await hass.async_block_till_done()
+        await hass.services.async_call("button", "press", {"entity_id": button}, blocking=True)
+        assert {"key": "022"} in [r.form for r in second.requests]
+        assert {"key": "022"} not in [r.form for r in fake.requests]
+
+        for entry in (first_entry, second_entry):
+            assert await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()

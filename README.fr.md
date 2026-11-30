@@ -20,7 +20,7 @@
 
 <p align="center">
   <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=docteurzoidberg&repository=ha-invicta&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Ouvrir dans HACS"></a>
-  <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=invicta"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Ajouter l'intégration"></a>
+  <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=invicta_winet"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Ajouter l'intégration"></a>
 </p>
 
 <p align="center">
@@ -28,8 +28,9 @@
 </p>
 
 > [!NOTE]
-> **En développement.** Testée sur un poêle, un Invicta Fontica 8. D'autres poêles équipés d'un module WiNET Control
-> peuvent fonctionner, mais leurs registres peuvent différer : [racontez-nous](#-contribuer) !
+> **En développement.** Testée sur un poêle, un Invicta Fontica 8. Cette intégration est faite pour les **poêles à
+> granulés Invicta** équipés d'un module WiNET Control ; pour les autres marques, voir
+> [autres poêles WiNET](#autres-poêles-winet).
 
 ## ✨ Fonctionnalités
 
@@ -58,6 +59,14 @@ La carte est un projet à part : [ha-lovelace-invicta](https://github.com/docteu
 
 Le modèle et la version du firmware sont affichés sur la page web du module (`http://<IP du module>/`).
 
+### Autres poêles WiNET
+
+Le module WiNET Control équipe des poêles de plusieurs marques, dont les registres diffèrent. Pour une autre marque
+qu'Invicta, voyez une intégration faite pour elle, par exemple
+[thermorossi-ha](https://github.com/notarobot63/thermorossi-ha) (Thermorossi) ou
+[ha-ravelli-smart-wifi](https://github.com/Greite/ha-ravelli-smart-wifi) (Ravelli), toutes deux dans le catalogue
+HACS par défaut.
+
 ## 📦 Installation
 
 L'intégration n'est pas encore dans le Marketplace de Home Assistant.
@@ -66,13 +75,13 @@ L'intégration n'est pas encore dans le Marketplace de Home Assistant.
 
 1. Cliquez sur le bouton **Ouvrir dans HACS** ci-dessus, ou ajoutez `https://github.com/docteurzoidberg/ha-invicta`
    comme dépôt personnalisé (type : intégration).
-2. Installez **Invicta (Winet Based) Wifi Pellet Stove**.
+2. Installez **Invicta WiNET pellet stove**.
 3. Redémarrez Home Assistant.
 
 <details>
 <summary>Installation à la main</summary>
 
-1. Copiez `custom_components/invicta` de ce dépôt dans le dossier `custom_components` de votre configuration Home
+1. Copiez `custom_components/invicta_winet` de ce dépôt dans le dossier `custom_components` de votre configuration Home
    Assistant (créez-le au besoin).
 2. Redémarrez Home Assistant.
 
@@ -82,14 +91,33 @@ L'intégration n'est pas encore dans le Marketplace de Home Assistant.
 
 1. Donnez une **adresse IP fixe** au module WiNET (réservation DHCP sur votre box ou votre routeur).
 2. Cliquez sur le bouton **Ajouter l'intégration** ci-dessus, ou allez dans **Paramètres** > **Appareils et
-   services** > **Ajouter une intégration** et cherchez **Invicta**.
-3. Saisissez l'adresse IP du module. L'intégration lit le poêle une fois avant de créer l'entrée.
+   services** > **Ajouter une intégration** et cherchez **Invicta WiNET**.
+3. Choisissez le module du poêle parmi ceux trouvés sur le réseau, ou saisissez son adresse IP. L'intégration demande
+   au module son identifiant (`WINET-` et 8 chiffres hexadécimaux, port UDP 1025) et lit le poêle une fois avant de
+   créer l'entrée.
+
+Plusieurs poêles, même du même modèle, peuvent être ajoutés : chaque module a son propre identifiant. Quand un poêle
+change d'adresse IP, ajoutez-le de nouveau : l'intégration reconnaît le module et met à jour l'adresse de son entrée.
+
+<details>
+<summary>Mise à jour depuis le domaine <code>invicta</code> (versions antérieures à 2.0)</summary>
+
+L'intégration est passée du domaine `invicta`, pris par une entrée intégrée à Home Assistant à partir de 2026.12, à
+`invicta_winet`. Les entités ne sont pas reprises, leur historique n'est donc pas conservé :
+
+1. **Paramètres** > **Appareils et services** > **Invicta** > **Supprimer**.
+2. Supprimez le dossier `custom_components/invicta` (ou désinstallez l'ancienne version depuis HACS), installez
+   celle-ci et redémarrez Home Assistant.
+3. Ajoutez de nouveau le poêle, puis mettez à jour tableaux de bord et automatisations : les identifiants d'entité
+   viennent désormais du nom de l'appareil, par exemple `sensor.poele_salon_etat`.
+
+</details>
 
 <details>
 <summary>Désinstallation</summary>
 
-**Paramètres** > **Appareils et services** > **Invicta** > **Supprimer**, puis supprimez le dossier
-`custom_components/invicta` (ou désinstallez depuis HACS) et redémarrez Home Assistant.
+**Paramètres** > **Appareils et services** > **Invicta WiNET** > **Supprimer**, puis supprimez le dossier
+`custom_components/invicta_winet` (ou désinstallez depuis HACS) et redémarrez Home Assistant.
 
 </details>
 
@@ -146,15 +174,12 @@ figure sur la page de l'appareil.
 
 ## ⚠️ Limites connues
 
-- **Un seul poêle par modèle de module.** L'entrée et ses entités sont identifiées par le modèle du module (qui ne
-  donne aucun numéro de série) : deux poêles du même modèle ne peuvent pas être ajoutés ensemble.
 - **Valeurs figées, en cours d'analyse.** Le 2026-11-30, le module a renvoyé à l'intégration un ancien état du poêle
   pendant plusieurs minutes, puis s'est remis à jour dès l'ouverture de sa propre page web. La cause est recherchée.
 - **Home Assistant 2026.12** ajoute une entrée « Invicta » intégrée, virtuelle, qui renvoie vers l'intégration
-  Palazzetti (Palazzetti Connection Box, un autre module). Les installations existantes de cette intégration
-  personnalisée devraient continuer à fonctionner ; l'ajout d'un nouveau poêle depuis l'interface reste à vérifier
-  avec cette version.
-- Pas de découverte automatique : l'adresse IP se saisit à la main.
+  Palazzetti (Palazzetti Connection Box, un autre module). Cherchez **Invicta WiNET** pour ajouter le poêle.
+- La découverte passe par une diffusion UDP : un module sur un autre réseau (VLAN) n'est pas trouvé, saisissez alors
+  son adresse. La découverte automatique (une notification à l'apparition d'un module) n'est pas encore faite.
 
 ## 🧪 Développement
 
@@ -162,7 +187,7 @@ Le protocole WiNET est pris en charge par la bibliothèque
 [aiowinet](https://github.com/docteurzoidberg/aiowinet/tree/multi-dialect) (un fork d'aiopelletstove, paquet
 `aiopelletstove`) : une requête à la fois, reconnaissance du format de réponse du module, garde contre une seconde
 bascule marche/arrêt. Tant qu'elle n'est pas publiée sur PyPI, `manifest.json` l'installe depuis une archive GitHub
-à un commit précis, épinglée sur une version propre (`<URL de l'archive>#aiopelletstove==2.0.0.dev1`) : Home
+à un commit précis, épinglée sur une version propre (`<URL de l'archive>#aiopelletstove==2.0.0.dev2`) : Home
 Assistant l'installe une fois, puis vérifie la version installée à chaque démarrage. Chaque nouveau commit de la
 bibliothèque utilisé ici demande une nouvelle version.
 

@@ -1,7 +1,14 @@
 {
   "config": {
     "step": {
-      "manual_device_entry": {
+      "user": {
+        "title": "Module WiNET",
+        "description": "Modules WiNET trouvés sur le réseau. Choisissez celui du poêle, ou saisissez son adresse.",
+        "data": {
+          "module": "Module"
+        }
+      },
+      "manual": {
         "title": "Module WiNET",
         "description": "Adresse IP du module WiNET Control du poêle. Donnez-lui d'abord une adresse fixe sur votre box.",
         "data": {
@@ -13,10 +20,11 @@
       }
     },
     "error": {
-      "cannot_connect": "Le module ne répond pas, ou sa réponse n'est pas comprise. Vérifiez l'adresse et que le poêle est sous tension."
+      "cannot_connect": "Le module ne répond pas, ou sa réponse n'est pas comprise. Vérifiez l'adresse et que le poêle est sous tension.",
+      "no_discovery_answer": "Le module ne répond pas à la demande d'identification (port UDP 1025). Vérifiez l'adresse et que le poêle est sous tension."
     },
     "abort": {
-      "already_configured": "Ce poêle (ou un autre du même modèle de module) est déjà configuré."
+      "already_configured": "Ce poêle est déjà configuré. Son adresse a été mise à jour si elle avait changé."
     }
   },
   "entity": {
@@ -107,6 +115,13 @@
     "switch": {
       "on_off": {
         "name": "Marche/arrêt"
+      }
+    }
+  },
+  "selector": {
+    "module": {
+      "options": {
+        "manual": "Autre module : saisir son adresse"
       }
     }
   }

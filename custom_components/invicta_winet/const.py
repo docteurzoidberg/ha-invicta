@@ -10,9 +10,9 @@ from homeassistant.const import (
 )
 
 # Base component constants
-NAME = "Invicta Integration"
-DOMAIN = "invicta"
-VERSION = "1.0.0"
+NAME = "Invicta WiNET"
+DOMAIN = "invicta_winet"
+VERSION = "2.0.0"
 ISSUE_URL = "https://github.com/docteurzoidberg/ha-invicta/issues"
 
 LOGGER = logging.getLogger(__package__)
@@ -52,14 +52,9 @@ If you have any issues with this you need to open an issue here:
 
 
 class WinetProductModel(Enum):  # type: ignore
-    """Module models, numbered as in the module web UI.
+    """Module models, numbered as in the module web UI."""
 
-    The entity unique IDs contain str() of a member ("WinetProductModel.L023_1"):
-    never rename the class or its members.
-    """
-
-    # A model number the web UI does not know (the unique IDs then contain
-    # "WinetProductModel.UNKNOWN").
+    # A model number the web UI does not know.
     UNKNOWN = -1
     UNSET = 0
     L023_1 = 1

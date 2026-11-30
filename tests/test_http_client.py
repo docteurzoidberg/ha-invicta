@@ -6,7 +6,7 @@ import aiohttp
 from aiopelletstove import PelletStoveConnectionError
 import pytest
 
-from custom_components.invicta.api import InvictaApiClient
+from custom_components.invicta_winet.api import InvictaApiClient
 
 from .fake_winet import FakeWinet
 

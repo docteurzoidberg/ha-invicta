@@ -20,7 +20,7 @@
 
 <p align="center">
   <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=docteurzoidberg&repository=ha-invicta&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open in HACS"></a>
-  <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=invicta"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Add the integration"></a>
+  <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=invicta_winet"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Add the integration"></a>
 </p>
 
 <p align="center">
@@ -28,8 +28,8 @@
 </p>
 
 > [!NOTE]
-> **Work in progress.** Tested on one stove, an Invicta Fontica 8. Other stoves fitted with a WiNET Control module
-> may work, but their registers can differ: [tell us how it goes](#-contributing)!
+> **Work in progress.** Tested on one stove, an Invicta Fontica 8. This integration is for **Invicta pellet stoves**
+> fitted with a WiNET Control module; for other brands, see [other WiNET stoves](#other-winet-stoves).
 
 ## ✨ Features
 
@@ -58,6 +58,14 @@ The card is a separate project: [ha-lovelace-invicta](https://github.com/docteur
 
 The product model and firmware version are shown on the module's web page (`http://<module IP>/`).
 
+### Other WiNET stoves
+
+The WiNET Control module is fitted to stoves of several brands, whose registers differ. For a brand other than
+Invicta, look at an integration made for it, for example
+[thermorossi-ha](https://github.com/notarobot63/thermorossi-ha) (Thermorossi) or
+[ha-ravelli-smart-wifi](https://github.com/Greite/ha-ravelli-smart-wifi) (Ravelli). Both are in the default HACS
+catalogue.
+
 ## 📦 Installation
 
 The integration is not in the Home Assistant Marketplace yet.
@@ -66,13 +74,13 @@ The integration is not in the Home Assistant Marketplace yet.
 
 1. Click the **Open in HACS** button above, or add `https://github.com/docteurzoidberg/ha-invicta` as a custom
    repository (type: integration).
-2. Install **Invicta (Winet Based) Wifi Pellet Stove**.
+2. Install **Invicta WiNET pellet stove**.
 3. Restart Home Assistant.
 
 <details>
 <summary>Manual installation</summary>
 
-1. Copy `custom_components/invicta` from this repository into the `custom_components` folder of your Home Assistant
+1. Copy `custom_components/invicta_winet` from this repository into the `custom_components` folder of your Home Assistant
    configuration (create the folder if needed).
 2. Restart Home Assistant.
 
@@ -82,13 +90,32 @@ The integration is not in the Home Assistant Marketplace yet.
 
 1. Give the WiNET module a **fixed IP address** (DHCP reservation on your router).
 2. Click the **Add integration** button above, or go to **Settings** > **Devices & services** > **Add integration**
-   and search for **Invicta**.
-3. Enter the IP address of the module. The integration reads the stove once before creating the entry.
+   and search for **Invicta WiNET**.
+3. Pick the stove's module among the modules found on the network, or enter its IP address. The integration asks the
+   module for its identifier (`WINET-` and 8 hexadecimal digits, UDP port 1025) and reads the stove once before
+   creating the entry.
+
+Several stoves, even of the same model, can be added: each module has its own identifier. When a stove gets a new IP
+address, add it again: the integration recognises the module and updates the address of its entry.
+
+<details>
+<summary>Update from the <code>invicta</code> domain (versions before 2.0)</summary>
+
+The integration moved from the `invicta` domain, taken by a built-in Home Assistant entry from 2026.12, to
+`invicta_winet`. Entities are not carried over, so their history is not kept:
+
+1. **Settings** > **Devices & services** > **Invicta** > **Delete**.
+2. Delete the `custom_components/invicta` folder (or uninstall the old version from HACS), install this version, and
+   restart Home Assistant.
+3. Add the stove again, then update dashboards and automations: entity IDs now come from the device name, for
+   example `sensor.living_room_stove_status`.
+
+</details>
 
 <details>
 <summary>Removal</summary>
 
-**Settings** > **Devices & services** > **Invicta** > **Delete**, then delete the `custom_components/invicta`
+**Settings** > **Devices & services** > **Invicta WiNET** > **Delete**, then delete the `custom_components/invicta_winet`
 folder (or uninstall from HACS) and restart Home Assistant.
 
 </details>
@@ -144,15 +171,13 @@ their entity IDs. The module firmware version is shown on the device page.
 
 ## ⚠️ Known limitations
 
-- **One stove per product model.** The entry and its entities are identified by the module product model (the
-  module exposes no serial number), so two stoves of the same model cannot be added side by side.
 - **Stale values under investigation.** On 2026-11-30 the module kept returning an old stove status to the
   integration for several minutes, and refreshed as soon as its own web page was opened. The cause is being
   investigated.
 - **Home Assistant 2026.12** adds a built-in, virtual "Invicta" entry that points to the Palazzetti integration
-  (Palazzetti Connection Box, a different module). Existing installations of this custom integration should keep
-  working; adding a new stove from the UI may need checking with that release.
-- No discovery: the IP address must be entered by hand.
+  (Palazzetti Connection Box, a different module). Search for **Invicta WiNET** when adding the stove.
+- Discovery uses a UDP broadcast: a module on another network (VLAN) is not found, enter its address instead.
+  Automatic discovery (a notification when a module appears) is not done yet.
 
 ## 🧪 Development
 
@@ -160,7 +185,7 @@ The WiNET protocol is handled by the
 [aiowinet](https://github.com/docteurzoidberg/aiowinet/tree/multi-dialect) library (a fork of aiopelletstove,
 package `aiopelletstove`): requests one at a time, recognition of the module's answer format, guard against a
 second on/off toggle. Until it is published on PyPI, `manifest.json` installs it from a GitHub archive at a fixed
-commit, pinned to a version of its own (`<archive URL>#aiopelletstove==2.0.0.dev1`): Home Assistant installs it once
+commit, pinned to a version of its own (`<archive URL>#aiopelletstove==2.0.0.dev2`): Home Assistant installs it once
 and then checks the installed version at each start. Every new library commit used here needs a new version.
 
 <details>

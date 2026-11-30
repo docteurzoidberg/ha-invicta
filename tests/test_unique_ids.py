@@ -1,85 +1,63 @@
-"""Entity unique IDs and the device identifier must never change.
+"""Entity unique IDs and the device identifier come from the module's WINET identifier.
 
-They were built with str() of the product model enum, so they contain the enum class
-name. The values below were read from a real Home Assistant on 2026-11-30: changing
-any of them creates new entities and loses their history.
+The entry's unique ID is the WINET-… identifier the module gives in its UDP discovery
+answer: two stoves, even of the same module model, never share an ID. Once a stove is
+set up, these IDs must not change, or Home Assistant creates new entities.
 """
 
 from types import SimpleNamespace
 
 from homeassistant.helpers.entity import EntityDescription
 
-from custom_components.invicta.api import InvictaApiClient
-from custom_components.invicta.binary_sensor import INVICTA_BINARY_SENSORS
-from custom_components.invicta.climate import INVICTA_CLIMATES
-from custom_components.invicta.coordinator import InvictaDataUpdateCoordinator
-from custom_components.invicta.entity import InvictaEntity
-from custom_components.invicta.fan import INVICTA_FANS
-from custom_components.invicta.sensor import Invicta_SENSORS
-from custom_components.invicta.switch import INVICTA_SWITCHES
+from custom_components.invicta_winet.api import InvictaApiClient
+from custom_components.invicta_winet.binary_sensor import INVICTA_BINARY_SENSORS
+from custom_components.invicta_winet.button import CLEAR_ALARM
+from custom_components.invicta_winet.climate import INVICTA_CLIMATES
+from custom_components.invicta_winet.const import DOMAIN
+from custom_components.invicta_winet.coordinator import InvictaDataUpdateCoordinator
+from custom_components.invicta_winet.entity import InvictaEntity
+from custom_components.invicta_winet.fan import INVICTA_FANS
+from custom_components.invicta_winet.sensor import Invicta_SENSORS
+from custom_components.invicta_winet.switch import INVICTA_SWITCHES
 
-# platform, unique_id (entity registry of the real Home Assistant, 2026-11-30)
-REAL_UNIQUE_IDS = {
-    ("binary_sensor", "on_off_WinetProductModel.L023_1"),
-    ("binary_sensor", "heating_WinetProductModel.L023_1"),
-    ("binary_sensor", "error_offline_WinetProductModel.L023_1"),
-    ("binary_sensor", "alarm_extractor_malfunction_WinetProductModel.L023_1"),
-    ("binary_sensor", "alarm_failed_ignition_WinetProductModel.L023_1"),
-    ("binary_sensor", "alarm_no_pellets_WinetProductModel.L023_1"),
-    ("binary_sensor", "alarm_open_pellet_compartment_WinetProductModel.L023_1"),
-    ("binary_sensor", "alarm_thermal_safety_WinetProductModel.L023_1"),
-    ("binary_sensor", "alarm_smoke_overtemp_WinetProductModel.L023_1"),
-    ("binary_sensor", "alarm_smoke_probe_failure_WinetProductModel.L023_1"),
-    ("sensor", "power_set_WinetProductModel.L023_1"),
-    ("sensor", "temperature_set_WinetProductModel.L023_1"),
-    ("sensor", "temperature_read_WinetProductModel.L023_1"),
-    ("sensor", "status_WinetProductModel.L023_1"),
-    ("sensor", "alarms_WinetProductModel.L023_1"),
-    ("sensor", "name_WinetProductModel.L023_1"),
-    ("sensor", "host_WinetProductModel.L023_1"),
-    ("sensor", "wifi_signal_WinetProductModel.L023_1"),
-    ("sensor", "product_model_WinetProductModel.L023_1"),
-    ("switch", "on_off_WinetProductModel.L023_1"),
-    ("climate", "climate_WinetProductModel.L023_1"),
-    ("number", "power_WinetProductModel.L023_1"),
-    ("fan", "fan_WinetProductModel.L023_1"),
+MODULE_ID = "WINET-0A1B2C3D"
+
+PLATFORMS = {
+    "binary_sensor": INVICTA_BINARY_SENSORS,
+    "button": (CLEAR_ALARM,),
+    "sensor": Invicta_SENSORS,
+    "switch": INVICTA_SWITCHES,
+    "climate": INVICTA_CLIMATES,
+    "fan": INVICTA_FANS,
+    "number": (EntityDescription(key="power"),),  # described inline in number.py
 }
 
-# Added after 2026-11-30: not yet in the real registry, but frozen from now on too.
-NEW_UNIQUE_IDS = {
-    ("binary_sensor", "firmware_update_WinetProductModel.L023_1"),
-}
 
-REAL_DEVICE_IDENTIFIERS = {("Invicta", "WinetProductModel.L023_1]")}
-
-
-def unique_id(api: InvictaApiClient, description: EntityDescription) -> str:
-    coordinator = SimpleNamespace(api=api, device_info=None)
+def unique_id(api: InvictaApiClient, description: EntityDescription, module_id: str) -> str:
+    coordinator = SimpleNamespace(api=api, device_info=None, module_id=module_id)
     return InvictaEntity(coordinator, description).unique_id  # type: ignore[arg-type]
 
 
-async def test_unique_ids_are_frozen(api: InvictaApiClient) -> None:
-    """Every entity keeps the unique ID it has on the real Home Assistant."""
+async def test_unique_ids(api: InvictaApiClient) -> None:
+    """<key>_<WINET identifier>, unique within each platform."""
     await api.poll()
-    platforms = {
-        "binary_sensor": INVICTA_BINARY_SENSORS,
-        "sensor": Invicta_SENSORS,
-        "switch": INVICTA_SWITCHES,
-        "climate": INVICTA_CLIMATES,
-        "fan": INVICTA_FANS,
-        "number": (EntityDescription(key="power"),),  # described inline in number.py
-    }
-    built = {
-        (platform, unique_id(api, description))
-        for platform, descriptions in platforms.items()
-        for description in descriptions
-    }
-    assert built == REAL_UNIQUE_IDS | NEW_UNIQUE_IDS
+    for platform, descriptions in PLATFORMS.items():
+        ids = [unique_id(api, d, MODULE_ID) for d in descriptions]
+        assert ids == [f"{d.key}_{MODULE_ID}" for d in descriptions], platform
+        assert len(set(ids)) == len(ids), platform
 
 
-async def test_device_identifier_is_frozen(api: InvictaApiClient) -> None:
-    """The device keeps its identifier, typo included."""
+async def test_two_stoves_of_the_same_model(api: InvictaApiClient) -> None:
+    """Same module model, different modules: no shared unique ID."""
     await api.poll()
-    fake_coordinator = SimpleNamespace(api=api, _api=api)
+    first = {unique_id(api, d, "WINET-00000001") for d in Invicta_SENSORS}
+    second = {unique_id(api, d, "WINET-00000002") for d in Invicta_SENSORS}
+    assert not first & second
+
+
+async def test_device_identifier(api: InvictaApiClient) -> None:
+    await api.poll()
+    fake_coordinator = SimpleNamespace(api=api, _api=api, module_id=MODULE_ID)
     info = InvictaDataUpdateCoordinator.device_info.fget(fake_coordinator)  # type: ignore[attr-defined]
-    assert info["identifiers"] == REAL_DEVICE_IDENTIFIERS
+    assert info["identifiers"] == {(DOMAIN, MODULE_ID)}
+    assert info["serial_number"] == MODULE_ID

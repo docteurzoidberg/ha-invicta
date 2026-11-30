@@ -5,6 +5,6 @@ line-length = 100
 select = ["E", "F", "W", "I", "UP", "B"]
 
 [lint.isort]
-known-first-party = ["custom_components.invicta", "tests"]
+known-first-party = ["custom_components.invicta_winet", "tests"]
 force-sort-within-sections = true
 combine-as-imports = true

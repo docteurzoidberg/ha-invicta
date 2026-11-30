@@ -11,12 +11,12 @@ from aiopelletstove import PelletStoveError
 from homeassistant.helpers.update_coordinator import UpdateFailed
 import pytest
 
-from custom_components.invicta.api import (
+from custom_components.invicta_winet.api import (
     InvictaApiClient,
     InvictaDeviceAlarm,
     InvictaDeviceStatus,
 )
-from custom_components.invicta.coordinator import (
+from custom_components.invicta_winet.coordinator import (
     UNAVAILABLE_AFTER_FAILURES,
     InvictaDataUpdateCoordinator,
     retry_delay,
@@ -405,7 +405,7 @@ async def test_unknown_module_model_does_not_break_polling(
     api: InvictaApiClient, fake: FakeWinet, caplog: pytest.LogCaptureFixture
 ) -> None:
     """A model number the web UI does not know is read as UNKNOWN, with one warning."""
-    from custom_components.invicta.const import WinetProductModel
+    from custom_components.invicta_winet.const import WinetProductModel
 
     fake.model = 9
     await api.poll()
