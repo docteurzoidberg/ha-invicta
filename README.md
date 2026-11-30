@@ -1,3 +1,5 @@
+**🇫🇷 [Lire ce document en français](README.fr.md)** · 🇬🇧 English
+
 # Invicta (WiNET Control) for Home Assistant
 
 [![GitHub Release][releases-shield]][releases]
