@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "Module WiNET",
@@ -17,6 +18,10 @@
         "data_description": {
           "host": "Par exemple 192.168.1.50, sans http://."
         }
+      },
+      "discovery_confirm": {
+        "title": "Module WiNET trouvé",
+        "description": "Ajouter le poêle du module WiNET {module_id} ({host}) ?"
       }
     },
     "error": {
@@ -24,7 +29,8 @@
       "no_discovery_answer": "Le module ne répond pas à la demande d'identification (port UDP 1025). Vérifiez l'adresse et que le poêle est sous tension."
     },
     "abort": {
-      "already_configured": "Ce poêle est déjà configuré. Son adresse a été mise à jour si elle avait changé."
+      "already_configured": "Ce poêle est déjà configuré. Son adresse a été mise à jour si elle avait changé.",
+      "cannot_connect": "Le module ne répond pas, ou sa réponse n'est pas comprise."
     }
   },
   "entity": {

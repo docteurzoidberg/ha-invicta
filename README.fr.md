@@ -96,8 +96,12 @@ L'intégration n'est pas encore dans le Marketplace de Home Assistant.
    au module son identifiant (`WINET-` et 8 chiffres hexadécimaux, port UDP 1025) et lit le poêle une fois avant de
    créer l'entrée.
 
+Home Assistant trouve aussi les modules WiNET de lui-même quand ils demandent une adresse sur le réseau (nom d'hôte
+DHCP `WINET-…`) : le poêle apparaît alors sous **Découvertes** dans **Paramètres** > **Appareils et services**.
+
 Plusieurs poêles, même du même modèle, peuvent être ajoutés : chaque module a son propre identifiant. Quand un poêle
-change d'adresse IP, ajoutez-le de nouveau : l'intégration reconnaît le module et met à jour l'adresse de son entrée.
+change d'adresse IP, l'intégration le suit dès que le module redemande une adresse ; ajouter de nouveau le poêle met
+aussi à jour l'adresse de son entrée.
 
 <details>
 <summary>Mise à jour depuis le domaine <code>invicta</code> (versions antérieures à 2.0)</summary>
@@ -178,8 +182,8 @@ figure sur la page de l'appareil.
   pendant plusieurs minutes, puis s'est remis à jour dès l'ouverture de sa propre page web. La cause est recherchée.
 - **Home Assistant 2026.12** ajoute une entrée « Invicta » intégrée, virtuelle, qui renvoie vers l'intégration
   Palazzetti (Palazzetti Connection Box, un autre module). Cherchez **Invicta WiNET** pour ajouter le poêle.
-- La découverte passe par une diffusion UDP : un module sur un autre réseau (VLAN) n'est pas trouvé, saisissez alors
-  son adresse. La découverte automatique (une notification à l'apparition d'un module) n'est pas encore faite.
+- La découverte passe par une diffusion UDP et par le DHCP : un module sur un autre réseau (VLAN) n'est pas trouvé,
+  saisissez alors son adresse.
 
 ## 🧪 Développement
 

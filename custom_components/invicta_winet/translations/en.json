@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "WiNET module",
@@ -17,6 +18,10 @@
         "data_description": {
           "host": "For example 192.168.1.50, without http://."
         }
+      },
+      "discovery_confirm": {
+        "title": "WiNET module found",
+        "description": "Add the stove of WiNET module {module_id} ({host})?"
       }
     },
     "error": {
@@ -24,7 +29,8 @@
       "no_discovery_answer": "The module does not answer the identification request (UDP port 1025). Check the address and that the stove is powered."
     },
     "abort": {
-      "already_configured": "This stove is already set up. Its address has been updated if it changed."
+      "already_configured": "This stove is already set up. Its address has been updated if it changed.",
+      "cannot_connect": "The module does not answer, or its answer is not understood."
     }
   },
   "entity": {

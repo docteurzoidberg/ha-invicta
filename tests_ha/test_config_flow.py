@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from homeassistant.config_entries import SOURCE_USER
+from homeassistant.config_entries import SOURCE_DHCP, SOURCE_USER
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -22,7 +23,7 @@ def discovery(monkeypatch: pytest.MonkeyPatch, discovery_port: int, stove_host: 
     )
     # The fake serves HTTP on a free port, not on port 80 of the address that answered.
     monkeypatch.setattr(
-        "custom_components.invicta_winet.config_flow.discovered_host", lambda module: stove_host
+        "custom_components.invicta_winet.config_flow.discovered_host", lambda ip: stove_host
     )
 
 
@@ -104,3 +105,41 @@ async def test_known_stove_gets_its_new_address(
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
     assert entry.data == {"host": stove_host}
+
+
+DHCP = DhcpServiceInfo(ip="127.0.0.1", hostname="winet-0000f00d", macaddress="e098060000f0")
+
+
+async def start_dhcp(hass: HomeAssistant) -> dict:
+    return await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_DHCP}, data=DHCP
+    )
+
+
+async def test_dhcp_offers_a_new_module(hass: HomeAssistant, stove_host: str) -> None:
+    result = await start_dhcp(hass)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "discovery_confirm"
+    assert result["description_placeholders"] == {"module_id": MODULE_ID, "host": stove_host}
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].unique_id == MODULE_ID
+    assert result["data"] == {"host": stove_host}
+    await hass.async_block_till_done()
+
+
+async def test_dhcp_follows_a_known_stove(hass: HomeAssistant, stove_host: str) -> None:
+    """A stove already set up that got a new address: the entry follows it."""
+    entry = MockConfigEntry(domain=DOMAIN, data={"host": "10.0.0.2"}, unique_id=MODULE_ID)
+    entry.add_to_hass(hass)
+    result = await start_dhcp(hass)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert entry.data == {"host": stove_host}
+
+
+async def test_dhcp_module_does_not_answer(hass: HomeAssistant, fake: FakeWinet) -> None:
+    fake.discovery_answers = False
+    result = await start_dhcp(hass)
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "cannot_connect"

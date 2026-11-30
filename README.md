@@ -95,8 +95,12 @@ The integration is not in the Home Assistant Marketplace yet.
    module for its identifier (`WINET-` and 8 hexadecimal digits, UDP port 1025) and reads the stove once before
    creating the entry.
 
+Home Assistant also finds WiNET modules by itself when they ask for an address on the network (DHCP host name
+`WINET-…`): the stove then shows up under **Discovered** in **Settings** > **Devices & services**.
+
 Several stoves, even of the same model, can be added: each module has its own identifier. When a stove gets a new IP
-address, add it again: the integration recognises the module and updates the address of its entry.
+address, the integration follows it as soon as the module asks for an address again; adding the stove again also
+updates the address of its entry.
 
 <details>
 <summary>Update from the <code>invicta</code> domain (versions before 2.0)</summary>
@@ -176,8 +180,8 @@ their entity IDs. The module firmware version is shown on the device page.
   investigated.
 - **Home Assistant 2026.12** adds a built-in, virtual "Invicta" entry that points to the Palazzetti integration
   (Palazzetti Connection Box, a different module). Search for **Invicta WiNET** when adding the stove.
-- Discovery uses a UDP broadcast: a module on another network (VLAN) is not found, enter its address instead.
-  Automatic discovery (a notification when a module appears) is not done yet.
+- Discovery uses a UDP broadcast and DHCP: a module on another network (VLAN) is not found, enter its address
+  instead.
 
 ## 🧪 Development
 

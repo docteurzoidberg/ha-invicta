@@ -19,6 +19,7 @@ from homeassistant.helpers.selector import (
     SelectSelector,
     SelectSelectorConfig,
 )
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 import voluptuous as vol
 
 from .api import InvictaApiClient
@@ -41,9 +42,9 @@ def normalize_host(host: str) -> str:
     return host.rstrip("/")
 
 
-def discovered_host(module: DiscoveredModule) -> str:
+def discovered_host(ip: str) -> str:
     """Address to read a discovered module at (changed by the tests)."""
-    return module.host
+    return ip
 
 
 class CannotConnect(Exception):
@@ -59,6 +60,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """Initialize the flow."""
         self._discovered: dict[str, DiscoveredModule] = {}
         self._host = ""
+        self._module_id = ""
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """List the modules found on the network, or go to the address form."""
@@ -67,7 +69,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if choice == MANUAL_ENTRY or choice not in self._discovered:
                 return await self.async_step_manual()
             module = self._discovered[choice]
-            host = discovered_host(module)
+            host = discovered_host(module.host)
             try:
                 return await self._async_create(host, module.module_id)
             except CannotConnect:
@@ -100,6 +102,37 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     )
                 }
             ),
+        )
+
+    async def async_step_dhcp(self, discovery_info: DhcpServiceInfo) -> ConfigFlowResult:
+        """A WiNET module (host name WINET-…) asked for an address on the network."""
+        host = discovered_host(discovery_info.ip)
+        try:
+            module_id = await async_get_module_id(discovery_info.ip, port=DISCOVERY_PORT)
+        except PelletStoveError as err:
+            LOGGER.debug("No discovery answer from %s: %s", discovery_info.ip, err)
+            return self.async_abort(reason="cannot_connect")
+        await self.async_set_unique_id(module_id)
+        # A stove already set up: follow its new address.
+        self._abort_if_unique_id_configured(updates={CONF_HOST: host})
+        self._host = host
+        self._module_id = module_id
+        self.context["title_placeholders"] = {"name": module_id}
+        return await self.async_step_discovery_confirm()
+
+    async def async_step_discovery_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Ask before adding a module found by DHCP discovery."""
+        if user_input is not None:
+            try:
+                return await self._async_create(self._host, self._module_id)
+            except CannotConnect:
+                return self.async_abort(reason="cannot_connect")
+        self._set_confirm_only()
+        return self.async_show_form(
+            step_id="discovery_confirm",
+            description_placeholders={"module_id": self._module_id, "host": self._host},
         )
 
     async def async_step_manual(
