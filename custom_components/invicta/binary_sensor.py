@@ -48,8 +48,11 @@ INVICTA_BINARY_SENSORS: tuple[InvictaBinarySensorEntityDescription, ...] = (
         value_fn=lambda data: data.is_heating,
     ),
     InvictaBinarySensorEntityDescription(
+        # On when the stove reports a status the integration does not know. The key
+        # stays "error_offline" (unique ID); an unreachable module makes every entity
+        # unavailable instead.
         key="error_offline",
-        name="Offline Error",
+        name="Unknown status",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.error_offline,
         device_class=BinarySensorDeviceClass.PROBLEM,
@@ -136,4 +139,4 @@ class InvictaBinarySensor(InvictaEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         """Use this to get the correct value."""
-        return self.entity_description.value_fn(self.coordinator.read_api.data)
+        return self.entity_description.value_fn(self.coordinator.api.data)

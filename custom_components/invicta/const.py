@@ -9,17 +9,10 @@ from homeassistant.const import (
 # Base component constants
 NAME = "Invicta Integration"
 DOMAIN = "invicta"
-DOMAIN_DATA = f"{DOMAIN}_data"
 VERSION = "1.0.0"
 ISSUE_URL = "https://github.com/docteurzoidberg/ha-invicta/issues"
 
 LOGGER = logging.getLogger(__package__)
-
-# Icons
-ICON = "mdi:fire"
-
-# Device classes
-BINARY_SENSOR_DEVICE_CLASS = "connectivity"
 
 # Platforms
 PLATFORMS = [
@@ -32,12 +25,9 @@ PLATFORMS = [
 ]
 
 # Configuration and options
-CONF_ENABLED = "enabled"
 CONF_HOST = "host"
 
 # Defaults
-DEFAULT_NAME = DOMAIN
-DEFAULT_THERMOSTAT_TEMP = 21
 
 MIN_THERMOSTAT_TEMP = 5
 MAX_THERMOSTAT_TEMP = 40
@@ -64,6 +54,9 @@ class WinetProductModel(Enum):  # type: ignore
     never rename the class or its members.
     """
 
+    # A model number the web UI does not know (the unique IDs then contain
+    # "WinetProductModel.UNKNOWN").
+    UNKNOWN = -1
     UNSET = 0
     L023_1 = 1
     N100_O047 = 2
@@ -71,9 +64,18 @@ class WinetProductModel(Enum):  # type: ignore
     L023_2 = 4
     U047 = 5
 
+    @classmethod
+    def from_number(cls, number: int) -> WinetProductModel:
+        """Model of a number sent by the module; UNKNOWN for a number not in the web UI."""
+        try:
+            return cls(number)
+        except ValueError:
+            return cls.UNKNOWN
+
     def get_message(self) -> str:
         """Model name shown by the module web UI."""
         return {
+            "UNKNOWN": "Unknown",
             "UNSET": "Unset",
             "L023_1": "L023 - 1",
             "N100_O047": "N100 / O047",

@@ -38,7 +38,7 @@ INVICTA_FANS: tuple[InvictaFanEntityDescription, ...] = (
         key="fan",
         name="Room ventilation Fan",
         has_entity_name=True,
-        set_fn=lambda control_api, speed: control_api.set_fan_speed(value=speed),
+        set_fn=lambda api, speed: api.set_fan_speed(value=speed),
         value_fn=lambda data: True,
     ),
 )
@@ -78,14 +78,13 @@ class InvictaFan(InvictaEntity, FanEntity):
     @property
     def percentage(self) -> int | None:
         """Return the fan percentage shown by the web UI (50..100)."""
-        return self.coordinator.read_api.data.fan_percentage
+        return self.coordinator.api.data.fan_percentage
 
     async def async_set_percentage(self, percentage: int) -> None:
         """Set the speed percentage of the fan."""
         raw = fan_percent_to_raw(percentage)
         LOGGER.debug("Setting fan to %s %% (raw %d)", percentage, raw)
-        await self.entity_description.set_fn(self.coordinator.control_api, raw)
-        await self.coordinator.async_request_refresh()
+        await self.async_run(self.entity_description.set_fn(self.coordinator.api, raw))
 
     async def async_turn_on(
         self,

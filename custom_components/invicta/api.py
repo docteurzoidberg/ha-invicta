@@ -143,6 +143,8 @@ class InvictaApiData:
         self.temperature_set = 0.0
         self.power_set = 0
         self.fan_speed = 0
+        # Requested state of an on/off command not confirmed by the stove yet.
+        self.pending_power: bool | None = None
         # From /ajax/get-status, read once an hour; None until the first read.
         self.firmware_version: str | None = None
         self.firmware_update: bool | None = None
@@ -154,7 +156,11 @@ class InvictaApiData:
         if stove.module_name is not None:
             self.name = stove.module_name
         if stove.module_model is not None:
-            self.model = WinetProductModel(stove.module_model)
+            model = WinetProductModel.from_number(stove.module_model)
+            if model == WinetProductModel.UNKNOWN and self.model != model:
+                LOGGER.warning("Unknown module model %s", stove.module_model)
+            self.model = model
+        self.pending_power = stove.pending_power
         self.status = decode_status(int(state.power_state))
         self.alarms = sorted(
             (InvictaDeviceAlarm[alarm.name] for alarm in state.alarms or ()
@@ -176,6 +182,15 @@ class InvictaApiData:
         stand-by and the alarm states all count as on. An unknown status is not on.
         """
         return self.status not in (InvictaDeviceStatus.OFF, InvictaDeviceStatus.UNKNOWN)
+
+    @property
+    def shown_on(self) -> bool:
+        """On state shown by the switch and the thermostat.
+
+        While an on/off command waits for the stove's confirmation (a minute or
+        more), they show the requested state instead of the old one.
+        """
+        return self.is_on if self.pending_power is None else self.pending_power
 
     @property
     def is_off(self) -> bool:

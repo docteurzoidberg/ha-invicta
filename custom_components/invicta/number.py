@@ -54,7 +54,7 @@ class InvictaPowerControlEntity(InvictaEntity, NumberEntity):
     def native_value(self) -> float | None:
         """Return the current power number value."""
         # TODO DRZOID: check possible values
-        value = self.coordinator.read_api.data.power_set
+        value = self.coordinator.api.data.power_set
         return value
 
     async def async_set_native_value(self, value: float) -> None:
@@ -67,5 +67,4 @@ class InvictaPowerControlEntity(InvictaEntity, NumberEntity):
             value,
             value_to_send,
         )
-        await self.coordinator.control_api.set_power(value=value_to_send)
-        await self.coordinator.async_refresh()
+        await self.async_run(self.coordinator.api.set_power(value=value_to_send))

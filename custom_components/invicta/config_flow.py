@@ -14,8 +14,6 @@ from .api import InvictaApiClient
 
 STEP_USER_DATA_SCHEMA = vol.Schema({vol.Required(CONF_HOST): str})
 
-MANUAL_ENTRY_STRING = "IP Address"  # Simplified so it does not have to be translated
-
 
 async def validate_host_input(hass: HomeAssistant, host: str) -> str:
     """Validate the user input allows us to connect."""

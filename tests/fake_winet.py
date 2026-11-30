@@ -146,6 +146,9 @@ class FakeWinet:
     name: str = "NO NAME"
     webapp_dir: Path | None = None
     verbose: bool = False
+    # False: 022 is acknowledged but the status does not change, as a real stove
+    # that shows the effect of a toggle only a minute or more later.
+    react_to_toggle: bool = True
     registers: dict[int, int] = field(default_factory=lambda: dict(DEFAULT_REGISTERS))
     module_status: dict = field(default_factory=lambda: dict(STATUS_RESPONSE))
     requests: list[RequestRecord] = field(default_factory=list)
@@ -267,9 +270,10 @@ class FakeWinet:
                 return faulty
             if form.get("key") == KEY_CHANGE_STATUS:
                 status = self.registers[REG_STATUS]
-                self.registers[REG_STATUS] = (
-                    STATUS_WAIT_FOR_FLAME if status == STATUS_OFF else STATUS_FINAL_CLEANING
-                )
+                if self.react_to_toggle:
+                    self.registers[REG_STATUS] = (
+                        STATUS_WAIT_FOR_FLAME if status == STATUS_OFF else STATUS_FINAL_CLEANING
+                    )
                 return self._json_answer({"result": True}, fault)
             payload = self._registers_payload(int(form.get("category", 0) or 0))
             if fault is not None and fault.mode == "missing_register":

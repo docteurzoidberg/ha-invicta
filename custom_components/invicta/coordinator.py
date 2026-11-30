@@ -78,13 +78,8 @@ class InvictaDataUpdateCoordinator(DataUpdateCoordinator[InvictaApiData]):
         return self._api.data
 
     @property
-    def read_api(self) -> InvictaApiClient:
-        """Return the Status API pointer."""
-        return self._api
-
-    @property
-    def control_api(self) -> InvictaApiClient:
-        """Return the control API."""
+    def api(self) -> InvictaApiClient:
+        """The stove client: data and commands."""
         return self._api
 
     @property
@@ -93,8 +88,8 @@ class InvictaDataUpdateCoordinator(DataUpdateCoordinator[InvictaApiData]):
         return DeviceInfo(
             manufacturer="Invicta",
             model="Fontica 8",
-            name=self.read_api.data.name,
-            identifiers={("Invicta", f"{self.read_api.data.model}]")},
-            sw_version=self.read_api.data.firmware_version,
+            name=self.api.data.name,
+            identifiers={("Invicta", f"{self.api.data.model}]")},
+            sw_version=self.api.data.firmware_version,
             configuration_url=f"http://{self._api.stove_ip}/",
         )

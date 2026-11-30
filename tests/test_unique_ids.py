@@ -53,7 +53,7 @@ REAL_DEVICE_IDENTIFIERS = {("Invicta", "WinetProductModel.L023_1]")}
 
 
 def unique_id(api: InvictaApiClient, description: EntityDescription) -> str:
-    coordinator = SimpleNamespace(read_api=api, device_info=None)
+    coordinator = SimpleNamespace(api=api, device_info=None)
     return InvictaEntity(coordinator, description).unique_id  # type: ignore[arg-type]
 
 
@@ -79,6 +79,6 @@ async def test_unique_ids_are_frozen(api: InvictaApiClient) -> None:
 async def test_device_identifier_is_frozen(api: InvictaApiClient) -> None:
     """The device keeps its identifier, typo included."""
     await api.poll()
-    fake_coordinator = SimpleNamespace(read_api=api, _api=api)
+    fake_coordinator = SimpleNamespace(api=api, _api=api)
     info = InvictaDataUpdateCoordinator.device_info.fget(fake_coordinator)  # type: ignore[attr-defined]
     assert info["identifiers"] == REAL_DEVICE_IDENTIFIERS

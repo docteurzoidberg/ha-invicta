@@ -349,3 +349,20 @@ async def test_firmware_status_failure_keeps_polling(api: InvictaApiClient, fake
     assert api.data.status == InvictaDeviceStatus.STANDBY
     assert api.data.firmware_update is None
     assert api.data.firmware_version is None
+
+
+# ----- module model (F4) -----
+
+
+async def test_unknown_module_model_does_not_break_polling(
+    api: InvictaApiClient, fake: FakeWinet, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A model number the web UI does not know is read as UNKNOWN, with one warning."""
+    from custom_components.invicta.const import WinetProductModel
+
+    fake.model = 9
+    await api.poll()
+    await api.poll()
+    assert api.data.model == WinetProductModel.UNKNOWN
+    assert api.data.model.get_message() == "Unknown"
+    assert sum("Unknown module model 9" in r.getMessage() for r in caplog.records) == 1

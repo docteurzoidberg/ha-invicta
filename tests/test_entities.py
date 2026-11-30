@@ -4,9 +4,11 @@ from types import SimpleNamespace
 import pytest
 from homeassistant.components.climate import HVACMode
 from homeassistant.const import ATTR_TEMPERATURE
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.invicta.api import (
     InvictaApiClient,
+    InvictaDeviceStatus,
     fan_percent_to_raw,
     fan_raw_to_percent,
 )
@@ -22,19 +24,20 @@ class FakeCoordinator(SimpleNamespace):
 
     async def async_request_refresh(self) -> None:
         self.refreshes += 1
+        await self.api.poll()
 
 
 @pytest.fixture
 async def coordinator(api: InvictaApiClient) -> FakeCoordinator:
     await api.poll()
     return FakeCoordinator(
-        read_api=api, control_api=api, data=api.data, device_info=None, refreshes=0
+        api=api, data=api.data, device_info=None, refreshes=0
     )
 
 
 def commands(fake: FakeWinet) -> list[dict[str, str]]:
-    """Requests other than register reads."""
-    return [r.form for r in fake.requests if r.form != {"key": "020", "category": r.form.get("category")}]
+    """Commands: requests other than register reads and the module status read."""
+    return [r.form for r in fake.requests if r.form.get("key") not in ("020", None)]
 
 
 # ----- thermostat -----
@@ -47,9 +50,7 @@ def commands(fake: FakeWinet) -> list[dict[str, str]]:
         (4, HVACMode.HEAT, []),
         (0, HVACMode.OFF, []),
         (4, HVACMode.OFF, [{"key": "022"}]),
-        (7, HVACMode.OFF, []),  # stand-by: effect of the toggle not established yet
         (42, HVACMode.OFF, []),
-        (42, HVACMode.HEAT, []),
     ],
 )
 async def test_thermostat_mode_turns_stove_on_and_off(
@@ -58,7 +59,7 @@ async def test_thermostat_mode_turns_stove_on_and_off(
     """HEAT and OFF send the 022 toggle, only when the stove is in the other state."""
     fake.registers[2] = status
     await api.poll()
-    coordinator = FakeCoordinator(read_api=api, control_api=api, data=api.data, device_info=None, refreshes=0)
+    coordinator = FakeCoordinator(api=api, data=api.data, device_info=None, refreshes=0)
     climate = InvictaClimate(coordinator, INVICTA_CLIMATES[0])
     fake.requests.clear()
     await climate.async_set_hvac_mode(mode)
@@ -150,3 +151,70 @@ async def test_alarms_sensor(api: InvictaApiClient, fake: FakeWinet, status: int
     fake.registers[3] = bits
     await api.poll()
     assert alarms_sensor_value(api) == text
+
+
+# ----- command outcomes shown to the user -----
+
+
+@pytest.fixture
+def switch(coordinator: FakeCoordinator):
+    from custom_components.invicta.switch import INVICTA_SWITCHES, InvictaSwitch
+
+    return InvictaSwitch(coordinator, INVICTA_SWITCHES[0])
+
+
+async def test_switch_shows_the_requested_state_until_confirmed(
+    api: InvictaApiClient, fake: FakeWinet, switch
+) -> None:
+    """After "on", the switch shows on while the stove still reports off."""
+    fake.registers[2] = 0
+    await api.poll()
+    fake.react_to_toggle = False
+    await switch.async_turn_on()
+    assert commands(fake) == [{"key": "022"}]
+    assert api.data.status == InvictaDeviceStatus.OFF
+    assert switch.is_on
+    # Confirmed by the stove: the switch follows the real status again.
+    fake.registers[2] = 1
+    await api.poll()
+    assert api.data.pending_power is None
+    assert switch.is_on
+
+
+@pytest.mark.parametrize(
+    ("status", "on", "shown"),
+    [
+        (7, False, "Standby"),  # effect of the toggle in stand-by not established yet
+        (42, True, "Unknown"),
+    ],
+)
+async def test_refused_command_is_reported(
+    api: InvictaApiClient, fake: FakeWinet, switch, status: int, on: bool, shown: str
+) -> None:
+    """A command the stove's status does not allow sends nothing and tells the user why."""
+    fake.registers[2] = status
+    await api.poll()
+    with pytest.raises(HomeAssistantError, match=shown):
+        await (switch.async_turn_on() if on else switch.async_turn_off())
+    assert commands(fake) == []
+
+
+async def test_command_failure_is_reported(
+    api: InvictaApiClient, fake: FakeWinet, coordinator: FakeCoordinator
+) -> None:
+    """A write the module does not acknowledge is an error for the user."""
+    climate = InvictaClimate(coordinator, INVICTA_CLIMATES[0])
+    fake.add_fault("http_500", count=1)
+    with pytest.raises(HomeAssistantError, match="did not take"):
+        await climate.async_set_temperature(**{ATTR_TEMPERATURE: 21})
+
+
+@pytest.mark.parametrize("status", [6, 7])
+async def test_already_in_the_requested_state_is_silent(
+    api: InvictaApiClient, fake: FakeWinet, switch, status: int
+) -> None:
+    """Turning on a stove shown on (final cleaning, stand-by) sends and raises nothing."""
+    fake.registers[2] = status
+    await api.poll()
+    await switch.async_turn_on()
+    assert commands(fake) == []
