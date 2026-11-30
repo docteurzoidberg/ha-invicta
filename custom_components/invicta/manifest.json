@@ -1,6 +1,9 @@
 {
   "domain": "invicta",
   "name": "Invicta",
+  "categories": [
+    "climate.thermostats_heating"
+  ],
   "codeowners": [
     "@docteurzoidberg"
   ],
