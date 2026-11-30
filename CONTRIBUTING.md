@@ -1,61 +1,47 @@
-# Contribution guidelines
+# Contributing
 
-Contributing to this project should be as easy and transparent as possible, whether it's:
+Issues and pull requests are welcome, especially reports from other Invicta stoves fitted with a WiNET Control
+module: the stove model, the module product model and firmware version (on the module's web page), and what works
+or not.
 
-- Reporting a bug
-- Discussing the current state of the code
-- Submitting a fix
-- Proposing new features
+## Reporting a problem
 
-## Github is used for everything
+Open an [issue](../../issues/new/choose) with the versions of Home Assistant and of the integration, what you did,
+what you expected and what happened, and a debug log:
 
-Github is used to host code, to track issues and feature requests, as well as accept pull requests.
+```yaml
+logger:
+  logs:
+    custom_components.invicta_winet: debug
+    aiopelletstove: debug
+```
 
-Pull requests are the best way to propose changes to the codebase.
+## Changing the code
 
-1. Fork the repo and create your branch from `master`.
-2. If you've changed something, update the documentation.
-3. Make sure your code lints (using black).
-4. Test you contribution.
-5. Issue that pull request!
+1. Fork the repository and branch from `master`.
+2. Keep the code, comments and log messages in English.
+3. Run the checks the CI runs:
 
-## Any contributions you make will be under the MIT Software License
+   ```bash
+   pip install -r requirements_test.txt
+   ruff check . && ruff format --check .
+   pytest tests
+   ```
 
-In short, when you submit code changes, your submissions are understood to be under the same [MIT License](http://choosealicense.com/licenses/mit/) that covers the project. Feel free to contact the maintainers if that's a concern.
+   and, in a separate environment, the tests inside Home Assistant:
 
-## Report bugs using Github's [issues](../../issues)
+   ```bash
+   pip install -r requirements_test_ha.txt
+   pytest -p no:cacheprovider tests_ha
+   ```
 
-GitHub issues are used to track public bugs.
-Report a bug by [opening a new issue](../../issues/new/choose); it's that easy!
+4. Try commands against the fake module (`python -m tests.fake_winet --port 18080`), never against a stove you
+   are not watching.
+5. Update the READMEs (English and French) when behaviour changes, then open the pull request.
 
-## Write bug reports with detail, background, and sample code
-
-**Great Bug Reports** tend to have:
-
-- A quick summary and/or background
-- Steps to reproduce
-  - Be specific!
-  - Give sample code if you can.
-- What you expected would happen
-- What actually happens
-- Notes (possibly including why you think this might be happening, or stuff you tried that didn't work)
-
-People *love* thorough bug reports. I'm not even kidding.
-
-## Use a Consistent Coding Style
-
-Use [black](https://github.com/ambv/black) to make sure the code follows the style.
-
-## Test your code modification
-
-This custom component is based on [integration_blueprint template](https://github.com/custom-components/integration_blueprint).
-
-It comes with development environment in a container, easy to launch
-if you use Visual Studio Code. With this container you will have a stand alone
-Home Assistant instance running and already configured with the included
-[`.devcontainer/configuration.yaml`](./.devcontainer/configuration.yaml)
-file.
+The WiNET protocol itself lives in the [aiowinet](https://github.com/docteurzoidberg/aiowinet/tree/multi-dialect)
+library: changes to the protocol go there.
 
 ## License
 
-By contributing, you agree that your contributions will be licensed under its MIT License.
+By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE).
