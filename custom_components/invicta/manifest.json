@@ -13,7 +13,7 @@
     "aiopelletstove"
   ],
   "requirements": [
-    "aiopelletstove @ https://github.com/docteurzoidberg/aiowinet/archive/1180e54d7fc813c826e304769e491dadf9d3a080.zip"
+    "https://github.com/docteurzoidberg/aiowinet/archive/3d28c6e91fc510fba8ca8276e9afad3e363b0195.zip#aiopelletstove==2.0.0.dev1"
   ],
   "version": "1.0.0"
 }

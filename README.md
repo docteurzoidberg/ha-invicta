@@ -160,8 +160,8 @@ The WiNET protocol is handled by the
 [aiowinet](https://github.com/docteurzoidberg/aiowinet/tree/multi-dialect) library (a fork of aiopelletstove,
 package `aiopelletstove`): requests one at a time, recognition of the module's answer format, guard against a
 second on/off toggle. Until it is published on PyPI, `manifest.json` installs it from a GitHub archive at a fixed
-commit: Home Assistant then reinstalls it at each start, and the integration does not start if GitHub cannot be
-reached at that moment.
+commit, pinned to a version of its own (`<archive URL>#aiopelletstove==2.0.0.dev1`): Home Assistant installs it once
+and then checks the installed version at each start. Every new library commit used here needs a new version.
 
 <details>
 <summary>Tests and fake module</summary>
