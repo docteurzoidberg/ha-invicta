@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge" alt="HACS Custom"></a>
+  <a href="#-installation"><img src="https://img.shields.io/badge/Marketplace-custom_repository-41BDF5.svg?style=for-the-badge" alt="Dépôt personnel de la Marketplace"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2026.11%2B-18BCF2.svg?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Home Assistant 2026.11+">
   <img src="https://img.shields.io/badge/IoT%20class-local%20polling-4CAF50.svg?style=for-the-badge" alt="Local polling">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/docteurzoidberg/ha-invicta.svg?style=for-the-badge" alt="Licence"></a>
@@ -65,16 +65,18 @@ Le module WiNET Control équipe des poêles de plusieurs marques, dont les regis
 qu'Invicta, voyez une intégration faite pour elle, par exemple
 [thermorossi-ha](https://github.com/notarobot63/thermorossi-ha) (Thermorossi) ou
 [ha-ravelli-smart-wifi](https://github.com/Greite/ha-ravelli-smart-wifi) (Ravelli), toutes deux dans le catalogue
-HACS par défaut.
+de la Marketplace.
 
 ## 📦 Installation
 
-L'intégration n'est pas encore dans le Marketplace de Home Assistant.
+L'intégration n'est pas encore dans le catalogue de la Marketplace : ajoutez-la comme dépôt personnel. La
+Marketplace fait partie de Home Assistant depuis 2026.11 (elle remplace HACS) et s'ouvre depuis **Paramètres**.
 
-### HACS (recommandé)
+### Marketplace (recommandé)
 
-1. Cliquez sur le bouton **Ouvrir dans HACS** ci-dessus, ou ajoutez `https://github.com/docteurzoidberg/ha-invicta`
-   comme dépôt personnalisé (type : intégration).
+1. Cliquez sur le bouton **Ouvrir votre instance Home Assistant** ci-dessus : il ouvre la Marketplace et propose
+   d'ajouter le dépôt. Ou, dans la Marketplace, ajoutez `https://github.com/docteurzoidberg/ha-invicta` avec le
+   bouton **Ajouter grâce à un lien** en haut (type : intégration).
 2. Installez **Invicta WiNET pellet stove**.
 3. Redémarrez Home Assistant.
 
@@ -110,7 +112,7 @@ L'intégration est passée du domaine `invicta`, pris par une entrée intégrée
 `invicta_winet`. Les entités ne sont pas reprises, leur historique n'est donc pas conservé :
 
 1. **Paramètres** > **Appareils et services** > **Invicta** > **Supprimer**.
-2. Supprimez le dossier `custom_components/invicta` (ou désinstallez l'ancienne version depuis HACS), installez
+2. Supprimez le dossier `custom_components/invicta` (ou désinstallez l'ancienne version depuis la Marketplace), installez
    celle-ci et redémarrez Home Assistant.
 3. Ajoutez de nouveau le poêle, puis mettez à jour tableaux de bord et automatisations : les identifiants d'entité
    viennent désormais du nom de l'appareil, par exemple `sensor.poele_salon_etat`.
@@ -121,7 +123,7 @@ L'intégration est passée du domaine `invicta`, pris par une entrée intégrée
 <summary>Désinstallation</summary>
 
 **Paramètres** > **Appareils et services** > **Invicta WiNET** > **Supprimer**, puis supprimez le dossier
-`custom_components/invicta_winet` (ou désinstallez depuis HACS) et redémarrez Home Assistant.
+`custom_components/invicta_winet` (ou désinstallez depuis la Marketplace) et redémarrez Home Assistant.
 
 </details>
 

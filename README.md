@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge" alt="HACS Custom"></a>
+  <a href="#-installation"><img src="https://img.shields.io/badge/Marketplace-custom_repository-41BDF5.svg?style=for-the-badge" alt="Marketplace custom repository"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2026.11%2B-18BCF2.svg?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Home Assistant 2026.11+">
   <img src="https://img.shields.io/badge/IoT%20class-local%20polling-4CAF50.svg?style=for-the-badge" alt="Local polling">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/docteurzoidberg/ha-invicta.svg?style=for-the-badge" alt="License"></a>
@@ -63,17 +63,19 @@ The product model and firmware version are shown on the module's web page (`http
 The WiNET Control module is fitted to stoves of several brands, whose registers differ. For a brand other than
 Invicta, look at an integration made for it, for example
 [thermorossi-ha](https://github.com/notarobot63/thermorossi-ha) (Thermorossi) or
-[ha-ravelli-smart-wifi](https://github.com/Greite/ha-ravelli-smart-wifi) (Ravelli). Both are in the default HACS
+[ha-ravelli-smart-wifi](https://github.com/Greite/ha-ravelli-smart-wifi) (Ravelli). Both are in the Marketplace
 catalogue.
 
 ## 📦 Installation
 
-The integration is not in the Home Assistant Marketplace yet.
+The integration is not in the Marketplace catalogue yet: add it as a custom repository. The Marketplace is built
+into Home Assistant since 2026.11 (it replaces HACS) and is reached from **Settings**.
 
-### HACS (recommended)
+### Marketplace (recommended)
 
-1. Click the **Open in HACS** button above, or add `https://github.com/docteurzoidberg/ha-invicta` as a custom
-   repository (type: integration).
+1. Click the **Open your Home Assistant instance** button above: it opens the Marketplace and offers to add the
+   repository. Or, in the Marketplace, add `https://github.com/docteurzoidberg/ha-invicta` with the link button at
+   the top (type: integration).
 2. Install **Invicta WiNET pellet stove**.
 3. Restart Home Assistant.
 
@@ -109,7 +111,7 @@ The integration moved from the `invicta` domain, taken by a built-in Home Assist
 `invicta_winet`. Entities are not carried over, so their history is not kept:
 
 1. **Settings** > **Devices & services** > **Invicta** > **Delete**.
-2. Delete the `custom_components/invicta` folder (or uninstall the old version from HACS), install this version, and
+2. Delete the `custom_components/invicta` folder (or uninstall the old version from the Marketplace), install this version, and
    restart Home Assistant.
 3. Add the stove again, then update dashboards and automations: entity IDs now come from the device name, for
    example `sensor.living_room_stove_status`.
@@ -120,7 +122,7 @@ The integration moved from the `invicta` domain, taken by a built-in Home Assist
 <summary>Removal</summary>
 
 **Settings** > **Devices & services** > **Invicta WiNET** > **Delete**, then delete the `custom_components/invicta_winet`
-folder (or uninstall from HACS) and restart Home Assistant.
+folder (or uninstall from the Marketplace) and restart Home Assistant.
 
 </details>
 
