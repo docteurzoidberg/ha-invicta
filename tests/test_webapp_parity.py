@@ -57,4 +57,5 @@ async def test_on_off_matches_webapp(api: InvictaApiClient, fake: FakeWinet) -> 
     await api.poll()
     fake.requests.clear()
     await api.turn_off()
-    assert bodies(fake, "/ajax/get-registers") == ["key=022"]
+    # The status is read twice first (key=020&category=2, as the web UI polls), then 022.
+    assert bodies(fake, "/ajax/get-registers") == ["key=020&category=2", "key=020&category=2", "key=022"]

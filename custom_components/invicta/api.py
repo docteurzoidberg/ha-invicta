@@ -27,8 +27,17 @@ MODULE_STATUS_INTERVAL = 3600.0
 MODULE_STATUS_RETRY = 300.0
 
 # Seconds during which a new 022 toggle is refused while the status has not changed
-# since the last one: 022 flips on/off, so a second press could undo the first.
-TOGGLE_SETTLE_SECONDS = 30.0
+# since the last one: 022 flips on/off, so a second press could undo the first. Some
+# boards show the effect of a toggle only a minute or more later.
+TOGGLE_SETTLE_SECONDS = 120.0
+
+# Before a toggle, the status is read twice this many seconds apart, as the module web
+# UI does: the module may serve a stale status to a client that reads it rarely.
+CONFIRM_READ_GAP = 0.75
+
+# Consecutive category 2 answers without the status register before the status is
+# reported as unknown.
+MISSING_STATUS_LIMIT = 3
 
 
 def clamp(value, valuemin, valuemax):
@@ -191,6 +200,13 @@ class InvictaApiData:
             self._decode_temperature_set()
             self._decode_power_set()
             self._decode_fan_speed()
+
+    def forget_register(self, registerid: WinetRegister) -> None:
+        """Drop a register's last known value, so that it decodes as missing."""
+        self._rawdata.params = [p for p in self._rawdata.params if p[0] != registerid.value]
+        if registerid == WinetRegister.STATUS:
+            self._decode_status()
+            self._decode_alarms()
 
     def _get_register_value(self, registerid: WinetRegister) -> int | None:
         """Return a register's last known raw value, or None if it was never received."""
@@ -358,6 +374,9 @@ class InvictaApiClient:
         self._bg_task: Task | None = None
         self._toggle_sent_at: float | None = None
         self._module_status_due = 0.0
+        self._warned_uninitialized = False
+        self._missing_status_reads = 0
+        self._warned_categories: set[tuple[int, int]] = set()
         self._toggle_status: InvictaDeviceStatus | None = None
 
         self.stove_ip = host
@@ -367,7 +386,8 @@ class InvictaApiClient:
     @property
     def data(self) -> InvictaApiData:
         """Returns decoded data from api raw data"""
-        if self._data.name == "unset":
+        if self._data.name == "unset" and not self._warned_uninitialized:
+            self._warned_uninitialized = True
             LOGGER.warning("Returning uninitialized poll data")
         return self._data
 
@@ -397,17 +417,19 @@ class InvictaApiClient:
                 name="background_polling",
             )
 
-    def stop_background_polling(self) -> bool:
-        """Stop background polling - return whether it had been polling."""
+    async def async_stop_background_polling(self) -> bool:
+        """Stop background polling and wait for it to end - return whether it was running."""
         self._should_poll_in_background = False
-        was_running = False
-        if self._bg_task:
-            if not self._bg_task.cancelled():
-                was_running = True
-                self._bg_task.cancel()
-                LOGGER.info("Stopping background polling")
-
-        return was_running
+        task, self._bg_task = self._bg_task, None
+        if task is None or task.done():
+            return False
+        task.cancel()
+        LOGGER.info("Stopping background polling")
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        return True
 
     async def __background_poll(
         self, minimum_wait_in_seconds: float = 5, wait_first: bool = False
@@ -473,8 +495,10 @@ class InvictaApiClient:
         await self._winetclient.set_register(WinetRegister.TEMPERATURE_SET, round(value * 2))
 
     async def turn_on(self):
-        """Turn on the stove (022 is a toggle: only sent when the stove is known to be off)."""
+        """Turn on the stove (022 is a toggle: only sent when a fresh read shows it off)."""
+        await self._refresh_status()
         if not self.data.is_off:
+            LOGGER.info("Turn on ignored: the stove status is %s", self.data.status.get_message())
             return
         LOGGER.debug("Turn stove on")
         await self._send_toggle()
@@ -482,13 +506,21 @@ class InvictaApiClient:
     async def turn_off(self):
         """Turn off the stove (022 is a toggle: never sent while the status is unknown).
 
-        Nothing is sent during the final cleaning: the stove is already shutting down,
-        and a toggle could start it again.
+        The status is read again first. Nothing is sent during the final cleaning: the
+        stove is already shutting down, and a toggle could start it again.
         """
+        await self._refresh_status()
         if not self.data.is_on or self.data.status == InvictaDeviceStatus.FINAL_CLEANING:
+            LOGGER.info("Turn off ignored: the stove status is %s", self.data.status.get_message())
             return
         LOGGER.debug("Turn stove off")
         await self._send_toggle()
+
+    async def _refresh_status(self) -> None:
+        """Read category 2 twice, CONFIRM_READ_GAP apart, so that the status is fresh."""
+        await self._read_runtime()
+        await asyncio.sleep(CONFIRM_READ_GAP)
+        await self._read_runtime()
 
     def _toggle_pending(self) -> bool:
         """Was a toggle sent recently, with no status change seen since?"""
@@ -513,8 +545,7 @@ class InvictaApiClient:
 
     async def poll(self) -> None:
         """Poll the Winet module locally (runtime and preferences categories)."""
-        result = await self._read_category(WinetRegisterCategory.POLL_CATEGORY_2)
-        self._data.update(newdata=result, decode=False)
+        await self._read_runtime(decode=False)
         result = await self._read_category(WinetRegisterCategory.POLL_CATEGORY_11)
         self._data.update(newdata=result)
         if time.monotonic() >= self._module_status_due:
@@ -540,9 +571,31 @@ class InvictaApiClient:
             self._data.firmware_update,
         )
 
+    async def _read_runtime(self, decode: bool = True) -> None:
+        """Read category 2 (status, temperatures, power, alarms) into the data.
+
+        Without the status register, the last known status is kept, but only for
+        MISSING_STATUS_LIMIT answers in a row: then the status becomes unknown.
+        """
+        result = await self._read_category(WinetRegisterCategory.POLL_CATEGORY_2)
+        if any(param[0] == WinetRegister.STATUS.value for param in result.params):
+            self._missing_status_reads = 0
+        else:
+            self._missing_status_reads += 1
+            if self._missing_status_reads == 1:
+                LOGGER.warning("The module answered without the stove status register")
+            if self._missing_status_reads >= MISSING_STATUS_LIMIT:
+                self._data.forget_register(WinetRegister.STATUS)
+        self._data.update(newdata=result, decode=decode)
+
     async def _read_category(self, category: WinetRegisterCategory) -> WinetGetRegisterResult:
         """Read one register category; a command acknowledgement instead of registers is an error."""
         result = await self._winetclient.get_registers(WinetRegisterKey.POLL_DATA, category)
         if result is None:
             raise WinetResponseError(f"No registers in the answer for category {category.value}")
+        if result.cat != category.value and (category.value, result.cat) not in self._warned_categories:
+            self._warned_categories.add((category.value, result.cat))
+            LOGGER.warning(
+                "The module answered category %s when category %s was read", result.cat, category.value
+            )
         return result

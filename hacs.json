@@ -1,13 +1,5 @@
 {
     "name": "Invicta (Winet Based) Wifi Pellet Stove",
     "hacs": "1.6.0",
-    "domains": [
-        "binary_sensor",
-        "sensor",
-        "switch",
-        "climate",
-        "number",
-        "fan"
-    ],
-    "homeassistant": "0.118.0"
+    "homeassistant": "2026.11.0"
 }

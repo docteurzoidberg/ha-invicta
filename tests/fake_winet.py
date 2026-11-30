@@ -86,6 +86,7 @@ FAULT_MODES = (
     "drop",  # close the connection without answering
     "http_500",  # answer with HTTP 500
     "trailing_headers",  # act normally, but append a stray HTTP header block to the JSON body
+    "wrong_category",  # label the registers answer with another category number
 )
 
 # Seen on the real module (firmware 0.42) after a 022 toggle, on 2026-11-29: the
@@ -273,6 +274,8 @@ class FakeWinet:
             payload = self._registers_payload(int(form.get("category", 0) or 0))
             if fault is not None and fault.mode == "missing_register":
                 payload["params"] = [p for p in payload["params"] if p[0] != REG_STATUS]
+            if fault is not None and fault.mode == "wrong_category":
+                payload["cat"] = payload["cat"] + 100
             if fault is not None and fault.mode == "unknown_status":
                 payload["params"] = [
                     [reg, 42 if reg == REG_STATUS else value] for reg, value in payload["params"]

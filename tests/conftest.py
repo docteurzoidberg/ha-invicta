@@ -49,4 +49,10 @@ async def api(session: aiohttp.ClientSession, stove_host: str) -> AsyncIterator[
     """High-level API client; background polling is stopped after the test."""
     client = InvictaApiClient(session, stove_host)
     yield client
-    client.stop_background_polling()
+    await client.async_stop_background_polling()
+
+
+@pytest.fixture(autouse=True)
+def no_confirm_read_gap(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Read the status twice without waiting before a toggle (0.75 s on a real module)."""
+    monkeypatch.setattr("custom_components.invicta.api.CONFIRM_READ_GAP", 0.0)

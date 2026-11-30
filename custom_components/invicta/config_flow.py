@@ -28,6 +28,15 @@ async def validate_host_input(hass: HomeAssistant, host: str) -> str:
     return productmodel
 
 
+def normalize_host(host: str) -> str:
+    """Host as entered, without spaces, scheme or trailing slash."""
+    host = host.strip()
+    for scheme in ("http://", "https://"):
+        if host.lower().startswith(scheme):
+            host = host[len(scheme):]
+    return host.rstrip("/")
+
+
 class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Invicta."""
 
@@ -69,10 +78,13 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def _async_validate_ip_and_continue(self, host: str) -> ConfigFlowResult:
         """Validate local config and continue."""
+        host = normalize_host(host)
         self._async_abort_entries_match({CONF_HOST: host})
         self._productmodel = await validate_host_input(self.hass, host)
         await self.async_set_unique_id(self._productmodel, raise_on_progress=False)
-        self._abort_if_unique_id_configured(updates={CONF_HOST: host})
+        # The unique ID is the product model (the module has no serial number): never
+        # move an existing entry to another host, it may be a second stove.
+        self._abort_if_unique_id_configured()
         # Store current data and jump to next stage
         self._host = host
 

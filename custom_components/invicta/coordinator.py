@@ -17,8 +17,9 @@ from .api import InvictaApiData, InvictaApiClient
 # loop waits longer after each failure (5, 10, 20 s...), so this is about 35 s.
 UNAVAILABLE_AFTER_FAILURES = 3
 
-# Seconds allowed for the first poll (two requests).
-FIRST_POLL_TIMEOUT = 25
+# Seconds allowed for the first poll: up to three requests (two categories and the
+# module status) of REQUEST_TIMEOUT each.
+FIRST_POLL_TIMEOUT = 35
 
 
 class InvictaDataUpdateCoordinator(DataUpdateCoordinator[InvictaApiData]):
@@ -44,14 +45,15 @@ class InvictaDataUpdateCoordinator(DataUpdateCoordinator[InvictaApiData]):
         if not self._polling_started:
             # First refresh: poll once here so that entities never get uninitialized
             # data, then hand over to the background loop, which polls one period
-            # later and handles retries (even if this first poll failed).
-            self._polling_started = True
+            # later and handles retries. If this first poll fails, no loop is
+            # started: setup raises ConfigEntryNotReady and Home Assistant retries
+            # it later with a new coordinator.
             try:
                 async with asyncio.timeout(FIRST_POLL_TIMEOUT):
                     await self._api.poll()
             except (ConnectionError, ClientConnectionError, TimeoutError) as exception:
-                await self._api.start_background_polling(wait_first=True)
                 raise UpdateFailed(f"First poll failed: {exception}") from exception
+            self._polling_started = True
             await self._api.start_background_polling(wait_first=True)
 
         LOGGER.debug("Failure Count %d", self._api.failed_poll_attempts)

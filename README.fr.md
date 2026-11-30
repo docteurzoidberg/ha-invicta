@@ -34,7 +34,7 @@
 ## ✨ Fonctionnalités
 
 - 🌡️ **Thermostat** : chauffage / arrêt, consigne de 5 à 40 °C par pas de 0,5 °C, température de la pièce.
-- 🔥 **Marche / arrêt** protégés, pour ne jamais basculer le poêle dans le mauvais sens.
+- 🔥 **Marche / arrêt** protégés : l'état est relu juste avant, pour ne jamais basculer le poêle dans le mauvais sens.
 - ⚡ **Puissance** de 2 à 5, et **ventilation** de 50 à 100 %.
 - 📊 **État** du poêle (allumage, chauffe, nettoyage, veille, alarme…) et **alarmes**, chacune son capteur.
 - 🔔 **Mise à jour du firmware** signalée quand le module en propose une.
@@ -110,7 +110,7 @@ L'intégration n'est pas encore dans le Marketplace de Home Assistant.
 | Power on, Heating | `binary_sensor` | poêle allumé (tout état sauf Off), combustion à plein régime |
 | Un capteur binaire par alarme | `binary_sensor` | défaut de l'extracteur, échec d'allumage, plus de granulés, trappe à granulés ouverte, sécurité thermique, surchauffe des fumées, panne de la sonde des fumées |
 | Firmware update | `binary_sensor` | allumé quand le module propose une mise à jour de son firmware (diagnostic) |
-| Offline error | `binary_sensor` | allumé quand l'état du poêle ne peut pas être lu (diagnostic) |
+| Offline error | `binary_sensor` | allumé quand le module renvoie un état du poêle inconnu de l'intégration ; quand le module ne répond plus, les entités deviennent indisponibles (diagnostic) |
 | Name, Host, Wifi signal strength, Product model | `sensor` | diagnostic ; les trois derniers sont désactivés par défaut |
 
 Les noms d'entités et les états sont en anglais. La version du firmware du module figure sur la page de l'appareil.
@@ -127,9 +127,10 @@ Les noms d'entités et les états sont en anglais. La version du firmware du mod
   en plus longtemps (jusqu'à 60 s) ; les entités deviennent indisponibles après 3 échecs de suite et reviennent
   seules. L'état du module (version du firmware et mise à jour disponible) est lu une fois par heure.
 - **Marche et arrêt sont une bascule.** Le module n'a qu'une commande « changer d'état », qui allume ou éteint le
-  poêle selon son état. Pour ne pas basculer dans le mauvais sens, l'intégration ne l'envoie que si l'état l'exige :
-  « allumer » seulement quand le poêle est éteint, « éteindre » seulement quand il ne l'est pas, jamais quand l'état
-  est inconnu, jamais pendant le nettoyage final, et jamais deux fois en 30 s tant que l'état n'a pas changé.
+  poêle selon son état. Pour ne pas basculer dans le mauvais sens, l'intégration relit d'abord l'état du poêle (deux
+  fois, comme la page web du module), puis n'envoie la commande que si cet état frais l'exige : « allumer » seulement
+  quand le poêle est éteint, « éteindre » seulement quand il ne l'est pas, jamais quand l'état est inconnu, jamais
+  pendant le nettoyage final, et pas une seconde fois dans les 2 minutes tant que l'état n'a pas changé.
 - **Alarmes.** Comme sur la page web du module, les états d'alarme (Alarm, Alarm memory) comptent comme « allumé ».
   Éteindre le poêle en alarme efface l'alarme et lance le nettoyage final.
 

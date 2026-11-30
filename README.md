@@ -34,7 +34,7 @@
 ## ✨ Features
 
 - 🌡️ **Thermostat**: heat / off, set point from 5 to 40 °C in 0.5 °C steps, room temperature.
-- 🔥 **On / off** with safeguards, so the stove is never toggled the wrong way.
+- 🔥 **On / off** with safeguards: fresh status read first, so the stove is never toggled the wrong way.
 - ⚡ **Power** from 2 to 5, and **room fan** from 50 to 100 %.
 - 📊 **Status** of the stove (ignition, working, cleaning, stand-by, alarm…) and **alarms**, one sensor each.
 - 🔔 **Firmware update** notice when the module offers one.
@@ -110,7 +110,7 @@ folder (or uninstall from HACS) and restart Home Assistant.
 | Power on, Heating | `binary_sensor` | stove on (any state but Off), burning at full regime |
 | One binary sensor per alarm | `binary_sensor` | extractor malfunction, failed ignition, no pellets, open pellet compartment, thermal safety, smoke over-temperature, smoke probe failure |
 | Firmware update | `binary_sensor` | on when the module offers a firmware update (diagnostic) |
-| Offline error | `binary_sensor` | on when the stove status cannot be read (diagnostic) |
+| Offline error | `binary_sensor` | on when the module reports a stove status the integration does not know; when the module cannot be reached, the entities become unavailable instead (diagnostic) |
 | Name, Host, Wifi signal strength, Product model | `sensor` | diagnostic; the last three are disabled by default |
 
 The module firmware version is shown on the device page.
@@ -127,9 +127,10 @@ The module firmware version is shown on the device page.
   each time (up to 60 s); entities become unavailable after 3 failures in a row and come back on their own. The
   module status (firmware version and update flag) is read once an hour.
 - **On and off are a toggle.** The module has a single "change status" command that flips the stove on or off.
-  To avoid flipping it the wrong way, the integration only sends it when the current state calls for it: "turn on"
-  only when the stove is Off, "turn off" only when it is not Off, never while the state is unknown, never during
-  the final cleaning, and never twice within 30 s while the state has not changed yet.
+  To avoid flipping it the wrong way, the integration first reads the stove status again (twice, as the module web
+  page does), then only sends the command when that fresh state calls for it: "turn on" only when the stove is Off,
+  "turn off" only when it is not Off, never while the state is unknown, never during the final cleaning, and not a
+  second time within 2 minutes while the state has not changed yet.
 - **Alarms.** As on the module web page, the alarm states (Alarm, Alarm memory) count as on. Turning the stove off
   in an alarm state clears the alarm and starts the final cleaning.
 
