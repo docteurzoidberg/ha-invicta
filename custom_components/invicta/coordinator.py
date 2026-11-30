@@ -1,10 +1,9 @@
 """The Invicta integration."""
 from __future__ import annotations
 
-import asyncio
 from datetime import timedelta
 
-from aiohttp import ClientConnectionError
+from aiopelletstove import PelletStoveError
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
@@ -13,17 +12,24 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .const import DOMAIN, LOGGER
 from .api import InvictaApiData, InvictaApiClient
 
-# Entities become unavailable after this many consecutive failed polls. The polling
-# loop waits longer after each failure (5, 10, 20 s...), so this is about 35 s.
+# Seconds between two reads of the stove.
+POLL_INTERVAL = 5.0
+
+# Longest wait between two reads while the module keeps failing.
+MAX_RETRY_DELAY = 60.0
+
+# Entities become unavailable after this many consecutive failed reads. Reads are
+# spaced more after each failure (5, 10, 20 s...), so this is about 35 s.
 UNAVAILABLE_AFTER_FAILURES = 3
 
-# Seconds allowed for the first poll: up to three requests (two categories and the
-# module status) of REQUEST_TIMEOUT each.
-FIRST_POLL_TIMEOUT = 35
+
+def retry_delay(base_delay: float, failures: int) -> float:
+    """Delay before the next read: doubles with each failure, capped."""
+    return min(base_delay * 2 ** (failures - 1), MAX_RETRY_DELAY)
 
 
 class InvictaDataUpdateCoordinator(DataUpdateCoordinator[InvictaApiData]):
-    """Class to manage the polling of the fireplace API."""
+    """Reads the stove at a fixed rhythm; the only place that polls it."""
 
     def __init__(
         self,
@@ -35,33 +41,40 @@ class InvictaDataUpdateCoordinator(DataUpdateCoordinator[InvictaApiData]):
             hass,
             LOGGER,
             name=DOMAIN,
-            update_interval=timedelta(seconds=2),
+            update_interval=timedelta(seconds=POLL_INTERVAL),
         )
         self._api = api
-        self._polling_started = False
+        self.failed_poll_attempts = 0
 
     async def _async_update_data(self) -> InvictaApiData:
+        """Read the stove; keep the last values through a few failed reads."""
+        try:
+            await self._api.poll()
+        except PelletStoveError as exc:
+            self.failed_poll_attempts += 1
+            delay = retry_delay(POLL_INTERVAL, self.failed_poll_attempts)
+            self.update_interval = timedelta(seconds=delay)
+            if self.failed_poll_attempts == 1:
+                LOGGER.warning("Reading the stove failed, retrying: %s", exc)
+            else:
+                LOGGER.debug(
+                    "Reading failed [x%d], next attempt in %.0fs: %s",
+                    self.failed_poll_attempts,
+                    delay,
+                    exc,
+                )
+            if self.data is None or self.failed_poll_attempts >= UNAVAILABLE_AFTER_FAILURES:
+                raise UpdateFailed(
+                    f"{self.failed_poll_attempts} consecutive failed reads: {exc}"
+                ) from exc
+            return self.data
 
-        if not self._polling_started:
-            # First refresh: poll once here so that entities never get uninitialized
-            # data, then hand over to the background loop, which polls one period
-            # later and handles retries. If this first poll fails, no loop is
-            # started: setup raises ConfigEntryNotReady and Home Assistant retries
-            # it later with a new coordinator.
-            try:
-                async with asyncio.timeout(FIRST_POLL_TIMEOUT):
-                    await self._api.poll()
-            except (ConnectionError, ClientConnectionError, TimeoutError) as exception:
-                raise UpdateFailed(f"First poll failed: {exception}") from exception
-            self._polling_started = True
-            await self._api.start_background_polling(wait_first=True)
-
-        LOGGER.debug("Failure Count %d", self._api.failed_poll_attempts)
-        if self._api.failed_poll_attempts >= UNAVAILABLE_AFTER_FAILURES:
-            raise UpdateFailed(
-                f"{self._api.failed_poll_attempts} consecutive polling failures"
+        if self.failed_poll_attempts:
+            LOGGER.info(
+                "Reading the stove works again after %d failures", self.failed_poll_attempts
             )
-
+        self.failed_poll_attempts = 0
+        self.update_interval = timedelta(seconds=POLL_INTERVAL)
         return self._api.data
 
     @property

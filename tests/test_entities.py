@@ -47,7 +47,7 @@ def commands(fake: FakeWinet) -> list[dict[str, str]]:
         (4, HVACMode.HEAT, []),
         (0, HVACMode.OFF, []),
         (4, HVACMode.OFF, [{"key": "022"}]),
-        (7, HVACMode.OFF, [{"key": "022"}]),
+        (7, HVACMode.OFF, []),  # stand-by: effect of the toggle not established yet
         (42, HVACMode.OFF, []),
         (42, HVACMode.HEAT, []),
     ],

@@ -6,13 +6,12 @@
   "documentation": "https://github.com/docteurzoidberg/ha-invicta#readme",
   "issue_tracker": "https://github.com/docteurzoidberg/ha-invicta/issues",
   "requirements": [
-    "aiohttp",
-    "pydantic"
+    "aiopelletstove @ https://github.com/docteurzoidberg/aiowinet/archive/1180e54d7fc813c826e304769e491dadf9d3a080.zip"
   ],
   "codeowners": [
     "@docteurzoidberg"
   ],
   "iot_class": "local_polling",
-  "loggers": [],
+  "loggers": ["aiopelletstove"],
   "version": "1.0.0"
 }

@@ -1,16 +1,13 @@
-"""HTTP client behaviour: shared session, one request at a time, timeout."""
+"""HTTP behaviour through the library: shared session, one request at a time, timeout."""
 import asyncio
 
 import aiohttp
 import pytest
 
 from custom_components.invicta.api import InvictaApiClient
-from custom_components.invicta.winet.exceptions import WinetConnectionError
-from custom_components.invicta.winet.winet import WinetAPILocal
+from aiopelletstove import PelletStoveConnectionError
 
 from .fake_winet import FakeWinet
-
-POLL_PERIOD = 0.05
 
 
 async def test_requests_use_the_given_session(stove_host: str, fake: FakeWinet) -> None:
@@ -27,9 +24,9 @@ async def test_requests_use_the_given_session(stove_host: str, fake: FakeWinet) 
         api = InvictaApiClient(session, stove_host)
         await api.poll()
         await api.set_power(3)
-    # Categories 2 and 11, the module status (first poll only) and the write.
-    assert started == 4
-    assert len(fake.requests) == 4
+    # Categories 11 and 2, the module status (first poll only), the write and its readback.
+    assert started == 5
+    assert len(fake.requests) == 5
 
 
 async def test_concurrent_calls_never_overlap(api: InvictaApiClient, fake: FakeWinet) -> None:
@@ -42,23 +39,9 @@ async def test_concurrent_calls_never_overlap(api: InvictaApiClient, fake: FakeW
         api.set_fan_speed(5),
         api.poll(),
     )
-    # 2 x 2 register reads, 1 module status read (not repeated by the second poll), 3 writes.
-    assert len(fake.requests) == 8
-    assert fake.overlaps == 0
-
-
-async def test_commands_during_background_polling_never_overlap(
-    api: InvictaApiClient, fake: FakeWinet
-) -> None:
-    """Commands sent while the background loop polls do not overlap its requests."""
-    fake.add_fault("slow", count=-1, delay=0.02)
-    await api.start_background_polling(POLL_PERIOD)
-    for value in (2, 3, 4, 5):
-        await asyncio.sleep(0.03)
-        await api.set_power(value)
-    await asyncio.sleep(0.2)
-    assert len(fake.requests_to("/ajax/set-register")) == 4
-    assert len(fake.requests_to("/ajax/get-registers")) >= 4
+    # 2 x 2 register reads, 1 module status read (not repeated by the second poll),
+    # 3 writes, each read back.
+    assert len(fake.requests) == 11
     assert fake.overlaps == 0
 
 
@@ -66,18 +49,15 @@ async def test_slow_module_times_out(session: aiohttp.ClientSession, stove_host:
     """A request the module does not answer in time fails, and the next one works."""
     api = InvictaApiClient(session, stove_host, request_timeout=0.2)
     fake.add_fault("slow", count=1, delay=1.0)
-    with pytest.raises(WinetConnectionError):
+    with pytest.raises(PelletStoveConnectionError):
         await api.poll()
     await api.poll()
     assert api.data.name == "NO NAME"
 
 
-async def test_headers_match_webapp(winet: WinetAPILocal, fake: FakeWinet) -> None:
-    """Only the headers of the web UI that matter are sent; no forged Host or User-Agent."""
-    headers = winet._headers()  # noqa: SLF001
-    assert headers["Content-Type"] == "application/json; charset=utf-8"
-    assert headers["X-Requested-With"] == "XMLHttpRequest"
-    assert headers["Referer"].endswith("/management.html")
-    assert "Host" not in headers
-    assert "User-Agent" not in headers
-    assert "Access-Control-Request-Method" not in headers
+async def test_form_encoding(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """Bodies are standard form encoding; module firmware 0.42 accepts it (verified)."""
+    await api.poll()
+    assert {r.content_type.lower() for r in fake.requests} == {
+        "application/x-www-form-urlencoded"
+    }

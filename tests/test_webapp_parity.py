@@ -13,14 +13,13 @@ and decoding the request bodies the browser sent:
 
 Every request carried "Content-Type: application/json; charset=UTF-8" and every
 write or toggle was answered with {"result": true}. The web UI never had two
-requests in flight at the same time.
+requests in flight at the same time. The aiopelletstove library sends the same
+bodies with the standard form Content-Type, which module firmware 0.42 accepts
+(verified on 2026-11-30), and reads each written register back.
 """
 from custom_components.invicta.api import InvictaApiClient
 
 from .fake_winet import FakeWinet
-
-WEBAPP_CONTENT_TYPE = "application/json; charset=utf-8"
-
 
 def bodies(fake: FakeWinet, path: str) -> list[str]:
     """Raw bodies received on one endpoint."""
@@ -28,10 +27,12 @@ def bodies(fake: FakeWinet, path: str) -> list[str]:
 
 
 async def test_poll_matches_webapp(api: InvictaApiClient, fake: FakeWinet) -> None:
-    """A poll reads the runtime and preferences categories like the web UI tabs."""
+    """A poll reads the preferences and runtime categories like the web UI tabs.
+
+    The runtime category comes last, so that the status is as fresh as possible.
+    """
     await api.poll()
-    assert bodies(fake, "/ajax/get-registers") == ["key=020&category=2", "key=020&category=11"]
-    assert all(r.content_type.lower() == WEBAPP_CONTENT_TYPE for r in fake.requests)
+    assert bodies(fake, "/ajax/get-registers") == ["key=020&category=11", "key=020&category=2"]
 
 
 async def test_set_point_matches_webapp(api: InvictaApiClient, fake: FakeWinet) -> None:
@@ -54,6 +55,7 @@ async def test_room_fan_matches_webapp(api: InvictaApiClient, fake: FakeWinet) -
 
 async def test_on_off_matches_webapp(api: InvictaApiClient, fake: FakeWinet) -> None:
     """Turning off a running stove sends the body of the web UI on/off button."""
+    fake.registers[2] = 4
     await api.poll()
     fake.requests.clear()
     await api.turn_off()

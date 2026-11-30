@@ -1,4 +1,4 @@
-"""Shared fixtures: a fake Winet module served on a local port, and API clients."""
+"""Shared fixtures: a fake Winet module served on a local port, and the API client."""
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
@@ -8,7 +8,6 @@ import pytest
 from aiohttp import web
 
 from custom_components.invicta.api import InvictaApiClient
-from custom_components.invicta.winet.winet import WinetAPILocal
 
 from .fake_winet import FakeWinet
 
@@ -39,17 +38,9 @@ async def session() -> AsyncIterator[aiohttp.ClientSession]:
 
 
 @pytest.fixture
-async def winet(session: aiohttp.ClientSession, stove_host: str) -> WinetAPILocal:
-    """Low-level Winet client."""
-    return WinetAPILocal(session, stove_host)
-
-
-@pytest.fixture
-async def api(session: aiohttp.ClientSession, stove_host: str) -> AsyncIterator[InvictaApiClient]:
-    """High-level API client; background polling is stopped after the test."""
-    client = InvictaApiClient(session, stove_host)
-    yield client
-    await client.async_stop_background_polling()
+async def api(session: aiohttp.ClientSession, stove_host: str) -> InvictaApiClient:
+    """High-level API client."""
+    return InvictaApiClient(session, stove_host)
 
 
 @pytest.fixture(autouse=True)

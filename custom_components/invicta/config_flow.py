@@ -2,7 +2,7 @@
 from __future__ import annotations
 from typing import Any
 import voluptuous as vol
-from aiohttp import ClientConnectionError
+from aiopelletstove import PelletStoveError
 
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult
@@ -67,7 +67,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             try:
                 return await self._async_validate_ip_and_continue(self._host)
-            except (ConnectionError, ClientConnectionError):
+            except PelletStoveError:
                 errors["base"] = "cannot_connect"
 
         return self.async_show_form(

@@ -150,6 +150,13 @@ Les noms d'entités et les états sont en anglais. La version du firmware du mod
 
 ## 🧪 Développement
 
+Le protocole WiNET est pris en charge par la bibliothèque
+[aiowinet](https://github.com/docteurzoidberg/aiowinet/tree/multi-dialect) (un fork d'aiopelletstove, paquet
+`aiopelletstove`) : une requête à la fois, reconnaissance du format de réponse du module, garde contre une seconde
+bascule marche/arrêt. Tant qu'elle n'est pas publiée sur PyPI, `manifest.json` l'installe depuis une archive GitHub
+à un commit précis : Home Assistant la réinstalle alors à chaque démarrage, et l'intégration ne démarre pas si
+GitHub est injoignable à ce moment-là.
+
 <details>
 <summary>Tests et faux module</summary>
 

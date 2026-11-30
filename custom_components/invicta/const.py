@@ -1,5 +1,6 @@
 """Constants for the Invicta integration."""
 from __future__ import annotations
+from enum import Enum
 import logging
 from homeassistant.const import (
     Platform,
@@ -54,3 +55,29 @@ If you have any issues with this you need to open an issue here:
 {ISSUE_URL}
 -------------------------------------------------------------------
 """
+
+
+class WinetProductModel(Enum):  # type: ignore
+    """Module models, numbered as in the module web UI.
+
+    The entity unique IDs contain str() of a member ("WinetProductModel.L023_1"):
+    never rename the class or its members.
+    """
+
+    UNSET = 0
+    L023_1 = 1
+    N100_O047 = 2
+    O086 = 3
+    L023_2 = 4
+    U047 = 5
+
+    def get_message(self) -> str:
+        """Model name shown by the module web UI."""
+        return {
+            "UNSET": "Unset",
+            "L023_1": "L023 - 1",
+            "N100_O047": "N100 / O047",
+            "O086": "O086",
+            "L023_2": "L023 - 2",
+            "U047": "U047",
+        }.get(self.name, "UNKNOWN")

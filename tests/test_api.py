@@ -1,24 +1,27 @@
-"""High-level API: decoding, commands and the background polling loop.
+"""High-level API on the aiopelletstove library: decoding, commands, polling.
 
 Known bugs from the 2026-11-26 review are first demonstrated by xfail(strict=True)
 tests (see the correction plan); the marker is removed when the bug is fixed.
 """
-import asyncio
+from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
+from aiopelletstove import PelletStoveError, PowerResult
+from homeassistant.helpers.update_coordinator import UpdateFailed
 
 from custom_components.invicta.api import (
     InvictaApiClient,
     InvictaDeviceAlarm,
     InvictaDeviceStatus,
+)
+from custom_components.invicta.coordinator import (
+    UNAVAILABLE_AFTER_FAILURES,
+    InvictaDataUpdateCoordinator,
     retry_delay,
 )
-from custom_components.invicta.winet.exceptions import WinetError
 
 from .fake_winet import FakeWinet
-
-# Fast polling so loop tests run in well under a second.
-POLL_PERIOD = 0.05
 
 
 def commands(fake: FakeWinet) -> list[dict[str, str]]:
@@ -26,22 +29,15 @@ def commands(fake: FakeWinet) -> list[dict[str, str]]:
     return [r.form for r in fake.requests if r.form.get("key") != "020"]
 
 
-async def wait_for_requests(fake: FakeWinet, count: int, timeout: float = 2.0) -> None:
-    """Wait until the fake module has received at least `count` requests."""
-    async with asyncio.timeout(timeout):
-        while len(fake.requests) < count:
-            await asyncio.sleep(0.01)
-
-
 # ----- decoding -----
 
 
 async def test_poll_decodes_registers(api: InvictaApiClient, fake: FakeWinet) -> None:
-    """One poll reads categories 2 and 11 and decodes the main values."""
+    """One poll reads categories 11 then 2 (status last) and decodes the main values."""
     await api.poll()
 
     data = api.data
-    assert [r.form.get("category") for r in fake.requests_to("/ajax/get-registers")] == ["2", "11"]
+    assert [r.form.get("category") for r in fake.requests_to("/ajax/get-registers")] == ["11", "2"]
     assert data.temperature_read == 19.0
     assert data.temperature_set == 20.5
     assert data.power_set == 2
@@ -172,10 +168,15 @@ async def test_turn_on(api: InvictaApiClient, fake: FakeWinet, status: int, togg
 
 
 @pytest.mark.parametrize(
-    ("status", "toggles"), [(0, False), (4, True), (6, False), (7, True), (8, True), (9, True), (42, False)]
+    ("status", "toggles"), [(0, False), (4, True), (6, False), (7, False), (8, True), (9, True), (42, False)]
 )
 async def test_turn_off(api: InvictaApiClient, fake: FakeWinet, status: int, toggles: bool) -> None:
-    """Turning off sends the 022 toggle only when the stove is not off."""
+    """Turning off sends the 022 toggle only when the stove is on or in alarm.
+
+    In stand-by (7) the library sends nothing: the effect of the toggle there is not
+    established yet (check to do with the user, plan-verif.md). In alarm, the toggle
+    clears the alarm (async_clear_alarm), which also turns the stove off.
+    """
     fake.registers[2] = status
     await api.poll()
     fake.requests.clear()
@@ -206,20 +207,6 @@ async def test_toggle_allowed_after_status_change(api: InvictaApiClient, fake: F
     assert commands(fake) == [{"key": "022"}]
 
 
-async def test_toggle_allowed_after_settle_time(
-    api: InvictaApiClient, fake: FakeWinet, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """With no status change, a new command is accepted once the settle time is over."""
-    monkeypatch.setattr("custom_components.invicta.api.TOGGLE_SETTLE_SECONDS", 0.0)
-    fake.registers[2] = 8
-    await api.poll()
-    fake.requests.clear()
-    await api.turn_off()
-    fake.registers[2] = 8  # the stove did not react (the fake moved to final cleaning)
-    await api.turn_off()
-    assert commands(fake) == [{"key": "022"}, {"key": "022"}]
-
-
 async def test_turn_on_reads_fresh_status_first(api: InvictaApiClient, fake: FakeWinet) -> None:
     """The case of 2026-11-30: HA still shows Off while the stove is already igniting."""
     fake.registers[2] = 0
@@ -242,7 +229,7 @@ async def test_turn_off_reads_fresh_status_first(api: InvictaApiClient, fake: Fa
 
 
 async def test_toggle_guard_holds_until_status_changes(api: InvictaApiClient, fake: FakeWinet) -> None:
-    """Within the settle time, a second command waits for a status change, even after 30 s."""
+    """A second command waits until a read confirms the first one."""
     fake.registers[2] = 8
     await api.poll()
     await api.turn_off()
@@ -252,35 +239,53 @@ async def test_toggle_guard_holds_until_status_changes(api: InvictaApiClient, fa
     assert commands(fake) == []
 
 
-# ----- answers without the status register, or for another category -----
+# ----- faulty answers and the coordinator -----
 
 
-async def test_missing_status_keeps_last_value_then_unknown(api: InvictaApiClient, fake: FakeWinet) -> None:
-    """A few answers without register 2 keep the last status, then it becomes unknown."""
+def coordinator_for(api: InvictaApiClient) -> SimpleNamespace:
+    """What _async_update_data uses from the coordinator, without Home Assistant."""
+    return SimpleNamespace(
+        _api=api, failed_poll_attempts=0, data=None, update_interval=timedelta(seconds=5)
+    )
+
+
+async def update(coordinator: SimpleNamespace):
+    data = await InvictaDataUpdateCoordinator._async_update_data(coordinator)  # noqa: SLF001
+    coordinator.data = data
+    return data
+
+
+async def test_failed_reads_keep_the_last_values(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """A few failed reads keep the last values; then the entities become unavailable."""
+    coordinator = coordinator_for(api)
     fake.registers[2] = 4
-    await api.poll()
-    # A fault counts per request, and a poll reads two categories.
-    fake.add_fault("missing_register", count=4)
-    await api.poll()
-    await api.poll()
-    assert api.data.status == InvictaDeviceStatus.WORK
-    fake.add_fault("missing_register", count=2)
-    await api.poll()
-    assert api.data.status == InvictaDeviceStatus.UNKNOWN
-    await api.poll()
-    assert api.data.status == InvictaDeviceStatus.WORK
+    await update(coordinator)
+    fake.add_fault("http_500", count=-1)
+    for _ in range(UNAVAILABLE_AFTER_FAILURES - 1):
+        assert (await update(coordinator)).status == InvictaDeviceStatus.WORK
+    with pytest.raises(UpdateFailed):
+        await update(coordinator)
+    assert coordinator.update_interval == timedelta(seconds=20)
 
 
-async def test_wrong_category_is_reported_once(
-    api: InvictaApiClient, fake: FakeWinet, caplog: pytest.LogCaptureFixture
-) -> None:
-    """An answer for another category is logged once per category, and its registers are used."""
+async def test_reads_recover(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """Once the module answers again, the rhythm and the failure count reset."""
+    coordinator = coordinator_for(api)
+    await update(coordinator)
+    fake.add_fault("missing_register", count=2)  # both categories of one read
+    await update(coordinator)
+    assert coordinator.failed_poll_attempts == 1
+    assert coordinator.update_interval == timedelta(seconds=5)
     fake.registers[2] = 4
-    fake.add_fault("wrong_category", count=4)  # two polls, two categories each
-    await api.poll()
-    await api.poll()
-    assert sum("answered category" in r.getMessage() for r in caplog.records) == 2
-    assert api.data.status == InvictaDeviceStatus.WORK
+    assert (await update(coordinator)).status == InvictaDeviceStatus.WORK
+    assert coordinator.failed_poll_attempts == 0
+
+
+async def test_first_read_failure_is_not_hidden(api: InvictaApiClient, fake: FakeWinet) -> None:
+    """Without any previous values, a failed read fails at once (setup is retried)."""
+    fake.add_fault("drop")
+    with pytest.raises(UpdateFailed):
+        await update(coordinator_for(api))
 
 
 async def test_turn_off_with_stray_headers(api: InvictaApiClient, fake: FakeWinet) -> None:
@@ -292,21 +297,7 @@ async def test_turn_off_with_stray_headers(api: InvictaApiClient, fake: FakeWine
     assert fake.registers[2] == 6
 
 
-# ----- background polling loop -----
-
-
-async def test_background_polling_runs(api: InvictaApiClient, fake: FakeWinet) -> None:
-    """The background loop keeps polling."""
-    await api.start_background_polling(POLL_PERIOD)
-    await wait_for_requests(fake, 6)
-    assert api.is_polling_in_background
-
-
-async def test_poll_survives_missing_register(api: InvictaApiClient, fake: FakeWinet) -> None:
-    """A register missing from the very first answer does not raise: the status is unknown."""
-    fake.add_fault("missing_register", count=2)
-    await api.poll()
-    assert api.data.status == InvictaDeviceStatus.UNKNOWN
+# ----- errors -----
 
 
 async def test_unknown_status_decodes_to_unknown(api: InvictaApiClient, fake: FakeWinet) -> None:
@@ -316,52 +307,18 @@ async def test_unknown_status_decodes_to_unknown(api: InvictaApiClient, fake: Fa
     assert api.data.status == InvictaDeviceStatus.UNKNOWN
 
 
-@pytest.mark.parametrize("mode", ["garbage", "http_500", "drop"])
-async def test_poll_raises_winet_error(api: InvictaApiClient, fake: FakeWinet, mode: str) -> None:
-    """A faulty answer raises a WinetError, never a bare exception or a silent None."""
-    fake.add_fault(mode)
-    with pytest.raises(WinetError):
+@pytest.mark.parametrize("mode", ["garbage", "http_500", "drop", "missing_register", "wrong_category"])
+async def test_poll_raises_library_error(api: InvictaApiClient, fake: FakeWinet, mode: str) -> None:
+    """A faulty answer raises a library error, never a bare exception or a silent None."""
+    fake.add_fault(mode, count=2)  # whichever of the two categories it hits
+    with pytest.raises(PelletStoveError):
         await api.poll()
 
 
 @pytest.mark.parametrize(("failures", "delay"), [(1, 5), (2, 10), (3, 20), (4, 40), (5, 60), (12, 60)])
 def test_retry_delay(failures: int, delay: float) -> None:
-    """The wait between failed polls doubles from the polling period, capped at 60 s."""
+    """The wait between failed reads doubles from the polling period, capped at 60 s."""
     assert retry_delay(5, failures) == delay
-
-
-@pytest.mark.parametrize("mode", ["garbage", "unknown_status", "missing_register", "http_500", "drop"])
-async def test_background_polling_survives_fault(
-    api: InvictaApiClient, fake: FakeWinet, mode: str
-) -> None:
-    """After a faulty answer, the loop keeps polling once the module recovers."""
-    await api.start_background_polling(POLL_PERIOD)
-    await wait_for_requests(fake, 2)
-    fake.add_fault(mode, count=2)
-    await asyncio.sleep(0.3)
-    seen = len(fake.requests)
-    await asyncio.sleep(0.3)
-    assert len(fake.requests) > seen
-
-
-async def test_background_polling_backs_off(api: InvictaApiClient, fake: FakeWinet) -> None:
-    """While the module answers errors, the loop does not hammer it."""
-    fake.add_fault("http_500", count=-1)
-    await api.start_background_polling(POLL_PERIOD)
-    await asyncio.sleep(0.5)
-    # Delays 0.05, 0.1, 0.2, 0.4 s: at most 5 attempts in 0.5 s (the old loop made hundreds).
-    assert len(fake.requests) <= 5
-    assert api.failed_poll_attempts >= 3
-    assert api.is_polling_in_background
-
-
-async def test_background_polling_recovers(api: InvictaApiClient, fake: FakeWinet) -> None:
-    """Once the module answers again, polling resumes and the failure count resets."""
-    fake.add_fault("http_500", count=2)
-    await api.start_background_polling(POLL_PERIOD)
-    await asyncio.sleep(0.5)
-    assert api.failed_poll_attempts == 0
-    assert api.data.status == InvictaDeviceStatus.STANDBY
 
 
 # ----- module status (firmware) -----
