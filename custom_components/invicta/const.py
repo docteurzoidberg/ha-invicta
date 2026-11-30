@@ -17,6 +17,7 @@ LOGGER = logging.getLogger(__package__)
 # Platforms
 PLATFORMS = [
     Platform.BINARY_SENSOR,
+    Platform.BUTTON,
     Platform.CLIMATE,
     Platform.NUMBER,
     Platform.SENSOR,

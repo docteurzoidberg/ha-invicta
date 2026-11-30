@@ -63,7 +63,7 @@ class InvictaDeviceStatus(Enum):  # type: ignore
         if self.name == "WORK":
             return "Working"
         if self.name == "BRAZIER_CLEANING":
-            return "Brazzier cleaning"
+            return "Brazier cleaning"
         if self.name == "FINAL_CLEANING":
             return "Final cleaning"
         if self.name == "STANDBY":
@@ -178,10 +178,20 @@ class InvictaApiData:
     def is_on(self) -> bool:
         """Is stove on ?
 
-        As in the module web UI, only status 0 is off: ignition, work, cleaning,
-        stand-by and the alarm states all count as on. An unknown status is not on.
+        Ignition, work, cleaning and stand-by count as on, as in the module web UI.
+        In alarm the stove has stopped burning and waits for the user: it is shown
+        off, and only the "Clear alarm" button acts on it. An unknown status is not on.
         """
-        return self.status not in (InvictaDeviceStatus.OFF, InvictaDeviceStatus.UNKNOWN)
+        return self.status not in (
+            InvictaDeviceStatus.OFF,
+            InvictaDeviceStatus.UNKNOWN,
+            *ALARM_STATUSES,
+        )
+
+    @property
+    def in_alarm(self) -> bool:
+        """Is the stove in alarm, waiting for the alarm to be cleared ?"""
+        return self.status in ALARM_STATUSES
 
     @property
     def shown_on(self) -> bool:
@@ -350,12 +360,19 @@ class InvictaApiClient:
         return await self._set_power(True)
 
     async def turn_off(self) -> PowerCommandOutcome:
-        """Turn the stove off; in alarm, clear the alarm, which also turns it off."""
-        if await self._fresh_status() in ALARM_STATUSES:
-            outcome = await self._stove.async_clear_alarm()
-            self._log_outcome("Clear alarm", outcome)
-            return outcome
+        """Turn the stove off; in alarm, nothing is sent (see clear_alarm)."""
+        await self._fresh_status()
         return await self._set_power(False)
+
+    async def clear_alarm(self) -> PowerCommandOutcome:
+        """Clear an alarm: the stove then runs its final cleaning and goes off.
+
+        The library sends the on/off toggle only when it reads an alarm status.
+        """
+        await self._fresh_status()
+        outcome = await self._stove.async_clear_alarm()
+        self._log_outcome("Clear alarm", outcome)
+        return outcome
 
     async def _set_power(self, on: bool) -> PowerCommandOutcome:
         outcome = await self._stove.async_set_power(on)

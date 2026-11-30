@@ -70,13 +70,19 @@ async def test_status_decoding(
     assert api.data.status == expected
 
 
-@pytest.mark.parametrize(("status", "on"), [(0, False)] + [(status, True) for status in range(1, 10)])
-async def test_is_on_per_status(api: InvictaApiClient, fake: FakeWinet, status: int, on: bool) -> None:
-    """As in the web UI, only status 0 is off; alarm states 8 and 9 count as on."""
+@pytest.mark.parametrize(
+    ("status", "on", "alarm"),
+    [(0, False, False)] + [(status, True, False) for status in range(1, 8)] + [(8, False, True), (9, False, True)],
+)
+async def test_is_on_per_status(
+    api: InvictaApiClient, fake: FakeWinet, status: int, on: bool, alarm: bool
+) -> None:
+    """Statuses 1 to 7 are on; in alarm (8, 9) the stove is shown off, but is not off."""
     fake.registers[2] = status
     await api.poll()
     assert api.data.is_on is on
-    assert api.data.is_off is not on
+    assert api.data.in_alarm is alarm
+    assert api.data.is_off is (status == 0)
 
 
 async def test_unknown_status_is_neither_on_nor_off(api: InvictaApiClient, fake: FakeWinet) -> None:
@@ -168,14 +174,14 @@ async def test_turn_on(api: InvictaApiClient, fake: FakeWinet, status: int, togg
 
 
 @pytest.mark.parametrize(
-    ("status", "toggles"), [(0, False), (4, True), (6, False), (7, False), (8, True), (9, True), (42, False)]
+    ("status", "toggles"), [(0, False), (4, True), (6, False), (7, False), (8, False), (9, False), (42, False)]
 )
 async def test_turn_off(api: InvictaApiClient, fake: FakeWinet, status: int, toggles: bool) -> None:
-    """Turning off sends the 022 toggle only when the stove is on or in alarm.
+    """Turning off sends the 022 toggle only when the stove lights or heats.
 
     In stand-by (7) the library sends nothing: the effect of the toggle there is not
-    established yet (check to do with the user, plan-verif.md). In alarm, the toggle
-    clears the alarm (async_clear_alarm), which also turns the stove off.
+    established yet (check to do with the user, plan-verif.md). In alarm the stove is
+    shown off: only clear_alarm acts on it.
     """
     fake.registers[2] = status
     await api.poll()
@@ -184,9 +190,33 @@ async def test_turn_off(api: InvictaApiClient, fake: FakeWinet, status: int, tog
     assert commands(fake) == ([{"key": "022"}] if toggles else [])
 
 
+@pytest.mark.parametrize("status", [8, 9])
+async def test_clear_alarm(api: InvictaApiClient, fake: FakeWinet, status: int) -> None:
+    """Clearing an alarm sends the 022 toggle; the stove goes to final cleaning."""
+    fake.registers[2] = status
+    await api.poll()
+    fake.requests.clear()
+    await api.clear_alarm()
+    assert commands(fake) == [{"key": "022"}]
+    assert fake.registers[2] == 6
+
+
+@pytest.mark.parametrize("status", [0, 4, 7, 42])
+async def test_clear_alarm_outside_alarm_sends_nothing(
+    api: InvictaApiClient, fake: FakeWinet, status: int
+) -> None:
+    """Outside an alarm, clearing it sends nothing."""
+    fake.registers[2] = status
+    await api.poll()
+    fake.requests.clear()
+    await api.clear_alarm()
+    assert commands(fake) == []
+
+
 async def test_repeated_turn_off_sends_one_toggle(api: InvictaApiClient, fake: FakeWinet) -> None:
     """A second press before the status changes must not send 022 again (it would undo the first)."""
-    fake.registers[2] = 8  # alarm: the stove does not leave this state after 022
+    fake.registers[2] = 4
+    fake.react_to_toggle = False  # the stove does not show the effect yet
     await api.poll()
     fake.requests.clear()
     await api.turn_off()
@@ -232,10 +262,10 @@ async def test_toggle_guard_holds_until_status_changes(api: InvictaApiClient, fa
     """A second command waits until a read confirms the first one."""
     fake.registers[2] = 8
     await api.poll()
-    await api.turn_off()
+    await api.clear_alarm()
     fake.registers[2] = 8  # no visible reaction yet
     fake.requests.clear()
-    await api.turn_off()
+    await api.clear_alarm()
     assert commands(fake) == []
 
 
@@ -293,7 +323,7 @@ async def test_turn_off_with_stray_headers(api: InvictaApiClient, fake: FakeWine
     fake.registers[2] = 8
     await api.poll()
     fake.add_fault("trailing_headers")
-    await api.turn_off()
+    await api.clear_alarm()
     assert fake.registers[2] == 6
 
 

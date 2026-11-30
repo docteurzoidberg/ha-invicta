@@ -96,21 +96,22 @@ folder (or uninstall from HACS) and restart Home Assistant.
 ## 🧩 Entities
 
 <details>
-<summary>One device per stove, 24 entities (click to expand)</summary>
+<summary>One device per stove, 25 entities (click to expand)</summary>
 
 | Entity | Type | Details |
 |---|---|---|
 | Thermostat | `climate` | heat / off, set point 5 to 40 °C in 0.5 °C steps, room temperature |
-| Turn on | `switch` | turns the stove on and off |
+| Turn on | `switch` | turns the stove on and off; shown off in an alarm state |
+| Clear alarm | `button` | clears an alarm (the stove then runs its final cleaning and goes off); available only in an alarm state |
 | Power control | `number` | power 2 to 5 |
 | Room ventilation fan | `fan` | 50 to 100 % in 5 % steps (the fan of this stove cannot be switched off) |
-| Status | `sensor` | Off, Waiting flame, Power on, Working, Brazzier cleaning, Final cleaning, Standby, Alarm, Alarm memory |
+| Status | `sensor` | Off, Waiting flame, Power on, Working, Brazier cleaning, Final cleaning, Standby, Alarm, Alarm memory |
 | Alarms | `sensor` | active alarms, or "No alarm" |
 | Read temperature, Set temperature, Power | `sensor` | current values |
-| Power on, Heating | `binary_sensor` | stove on (any state but Off), burning at full regime |
+| Power on, Heating | `binary_sensor` | stove on (any state but Off, Alarm and Alarm memory), burning at full regime |
 | One binary sensor per alarm | `binary_sensor` | extractor malfunction, failed ignition, no pellets, open pellet compartment, thermal safety, smoke over-temperature, smoke probe failure |
 | Firmware update | `binary_sensor` | on when the module offers a firmware update (diagnostic) |
-| Offline error | `binary_sensor` | on when the module reports a stove status the integration does not know; when the module cannot be reached, the entities become unavailable instead (diagnostic) |
+| Unknown status | `binary_sensor` | on when the module reports a stove status the integration does not know; when the module cannot be reached, the entities become unavailable instead (diagnostic) |
 | Name, Host, Wifi signal strength, Product model | `sensor` | diagnostic; the last three are disabled by default |
 
 The module firmware version is shown on the device page.
@@ -129,10 +130,13 @@ The module firmware version is shown on the device page.
 - **On and off are a toggle.** The module has a single "change status" command that flips the stove on or off.
   To avoid flipping it the wrong way, the integration first reads the stove status again (twice, as the module web
   page does), then only sends the command when that fresh state calls for it: "turn on" only when the stove is Off,
-  "turn off" only when it is not Off, never while the state is unknown, never during the final cleaning, and not a
-  second time within 2 minutes while the state has not changed yet.
-- **Alarms.** As on the module web page, the alarm states (Alarm, Alarm memory) count as on. Turning the stove off
-  in an alarm state clears the alarm and starts the final cleaning.
+  "turn off" only while it lights or heats, never while the state is unknown, in stand-by or during the final
+  cleaning, and not a second time until the stove confirms the first one (the switch shows the requested state
+  meanwhile). A command that cannot be sent is reported in Home Assistant with the reason. The protocol is handled
+  by the [aiowinet](https://github.com/docteurzoidberg/aiowinet/tree/multi-dialect) library.
+- **Alarms.** In an alarm state (Alarm, Alarm memory) the stove has stopped burning and waits for the user: it is
+  shown off, "turn on" is refused, and the **Clear alarm** button clears the alarm, which starts the final cleaning;
+  the stove then goes off and can be lit again.
 
 </details>
 

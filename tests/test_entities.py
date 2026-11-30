@@ -218,3 +218,74 @@ async def test_already_in_the_requested_state_is_silent(
     await api.poll()
     await switch.async_turn_on()
     assert commands(fake) == []
+
+
+# ----- alarm presentation (decision 27) -----
+
+
+@pytest.fixture
+def clear_button(coordinator: FakeCoordinator):
+    from custom_components.invicta.button import CLEAR_ALARM, InvictaClearAlarmButton
+
+    button = InvictaClearAlarmButton(coordinator, CLEAR_ALARM)
+    button.coordinator.last_update_success = True
+    return button
+
+
+@pytest.mark.parametrize("status", [8, 9])
+async def test_alarm_is_shown_off(
+    api: InvictaApiClient, fake: FakeWinet, coordinator: FakeCoordinator, switch, status: int
+) -> None:
+    """In alarm, the switch and the thermostat show off."""
+    fake.registers[2] = status
+    await api.poll()
+    assert not switch.is_on
+    assert InvictaClimate(coordinator, INVICTA_CLIMATES[0]).hvac_mode == HVACMode.OFF
+
+
+async def test_turn_on_in_alarm_asks_to_clear_it(
+    api: InvictaApiClient, fake: FakeWinet, switch
+) -> None:
+    """Turning on in alarm sends nothing and points to the Clear alarm button."""
+    fake.registers[2] = 8
+    await api.poll()
+    with pytest.raises(HomeAssistantError, match="clear the alarm first"):
+        await switch.async_turn_on()
+    assert commands(fake) == []
+
+
+async def test_turn_off_in_alarm_is_silent(api: InvictaApiClient, fake: FakeWinet, switch) -> None:
+    """Turning off a stove in alarm (shown off) sends nothing and raises nothing."""
+    fake.registers[2] = 8
+    await api.poll()
+    await switch.async_turn_off()
+    assert commands(fake) == []
+
+
+@pytest.mark.parametrize(("status", "available"), [(0, False), (4, False), (8, True), (9, True), (42, False)])
+async def test_clear_button_available_only_in_alarm(
+    api: InvictaApiClient, fake: FakeWinet, clear_button, status: int, available: bool
+) -> None:
+    fake.registers[2] = status
+    await api.poll()
+    assert clear_button.available is available
+
+
+async def test_clear_button_clears_the_alarm(api: InvictaApiClient, fake: FakeWinet, clear_button) -> None:
+    fake.registers[2] = 8
+    await api.poll()
+    await clear_button.async_press()
+    assert commands(fake) == [{"key": "022"}]
+    assert api.data.status == InvictaDeviceStatus.FINAL_CLEANING
+
+
+async def test_clear_button_after_the_alarm_ended(
+    api: InvictaApiClient, fake: FakeWinet, clear_button
+) -> None:
+    """Pressed just after the alarm ended: nothing is sent and the user is told."""
+    fake.registers[2] = 8
+    await api.poll()
+    fake.registers[2] = 0
+    with pytest.raises(HomeAssistantError, match="not in alarm"):
+        await clear_button.async_press()
+    assert commands(fake) == []

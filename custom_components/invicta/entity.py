@@ -9,7 +9,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .api import decode_status
+from .api import ALARM_STATUSES, decode_status
 from .coordinator import InvictaDataUpdateCoordinator
 
 
@@ -53,6 +53,12 @@ class InvictaEntity(CoordinatorEntity[InvictaDataUpdateCoordinator]):
         if outcome.result == PowerResult.PENDING:
             raise HomeAssistantError(
                 "Nothing sent: the stove has not confirmed the previous on/off command yet"
+            )
+        if outcome.result == PowerResult.BLOCKED and on and decode_status(
+            int(outcome.state)
+        ) in ALARM_STATUSES:
+            raise HomeAssistantError(
+                "Nothing sent: the stove is in alarm; clear the alarm first (Clear alarm button)"
             )
         if outcome.result == PowerResult.BLOCKED and api.data.is_on != on:
             status = decode_status(int(outcome.state)).get_message()

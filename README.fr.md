@@ -96,21 +96,22 @@ L'intégration n'est pas encore dans le Marketplace de Home Assistant.
 ## 🧩 Entités
 
 <details>
-<summary>Un appareil par poêle, 24 entités (cliquez pour déplier)</summary>
+<summary>Un appareil par poêle, 25 entités (cliquez pour déplier)</summary>
 
 | Entité | Type | Détails |
 |---|---|---|
 | Thermostat | `climate` | chauffage / arrêt, consigne de 5 à 40 °C par pas de 0,5 °C, température de la pièce |
-| Turn on | `switch` | allume et éteint le poêle |
+| Turn on | `switch` | allume et éteint le poêle ; affiché éteint en alarme |
+| Clear alarm | `button` | efface une alarme (le poêle fait alors son nettoyage final et s'éteint) ; disponible seulement en alarme |
 | Power control | `number` | puissance de 2 à 5 |
 | Room ventilation fan | `fan` | de 50 à 100 % par pas de 5 % (la ventilation de ce poêle ne peut pas être coupée) |
-| Status | `sensor` | Off, Waiting flame, Power on, Working, Brazzier cleaning, Final cleaning, Standby, Alarm, Alarm memory |
+| Status | `sensor` | Off, Waiting flame, Power on, Working, Brazier cleaning, Final cleaning, Standby, Alarm, Alarm memory |
 | Alarms | `sensor` | alarmes actives, ou « No alarm » |
 | Read temperature, Set temperature, Power | `sensor` | valeurs actuelles |
-| Power on, Heating | `binary_sensor` | poêle allumé (tout état sauf Off), combustion à plein régime |
+| Power on, Heating | `binary_sensor` | poêle allumé (tout état sauf Off, Alarm et Alarm memory), combustion à plein régime |
 | Un capteur binaire par alarme | `binary_sensor` | défaut de l'extracteur, échec d'allumage, plus de granulés, trappe à granulés ouverte, sécurité thermique, surchauffe des fumées, panne de la sonde des fumées |
 | Firmware update | `binary_sensor` | allumé quand le module propose une mise à jour de son firmware (diagnostic) |
-| Offline error | `binary_sensor` | allumé quand le module renvoie un état du poêle inconnu de l'intégration ; quand le module ne répond plus, les entités deviennent indisponibles (diagnostic) |
+| Unknown status | `binary_sensor` | allumé quand le module renvoie un état du poêle inconnu de l'intégration ; quand le module ne répond plus, les entités deviennent indisponibles (diagnostic) |
 | Name, Host, Wifi signal strength, Product model | `sensor` | diagnostic ; les trois derniers sont désactivés par défaut |
 
 Les noms d'entités et les états sont en anglais. La version du firmware du module figure sur la page de l'appareil.
@@ -129,10 +130,14 @@ Les noms d'entités et les états sont en anglais. La version du firmware du mod
 - **Marche et arrêt sont une bascule.** Le module n'a qu'une commande « changer d'état », qui allume ou éteint le
   poêle selon son état. Pour ne pas basculer dans le mauvais sens, l'intégration relit d'abord l'état du poêle (deux
   fois, comme la page web du module), puis n'envoie la commande que si cet état frais l'exige : « allumer » seulement
-  quand le poêle est éteint, « éteindre » seulement quand il ne l'est pas, jamais quand l'état est inconnu, jamais
-  pendant le nettoyage final, et pas une seconde fois dans les 2 minutes tant que l'état n'a pas changé.
-- **Alarmes.** Comme sur la page web du module, les états d'alarme (Alarm, Alarm memory) comptent comme « allumé ».
-  Éteindre le poêle en alarme efface l'alarme et lance le nettoyage final.
+  quand le poêle est éteint, « éteindre » seulement pendant l'allumage ou la chauffe, jamais quand l'état est
+  inconnu, en veille ou pendant le nettoyage final, et pas une seconde fois tant que le poêle n'a pas confirmé la
+  première (l'interrupteur affiche entre-temps l'état demandé). Une commande qui ne peut pas partir est signalée
+  dans Home Assistant, avec sa raison. Le protocole est pris en charge par la bibliothèque
+  [aiowinet](https://github.com/docteurzoidberg/aiowinet/tree/multi-dialect).
+- **Alarmes.** En alarme (Alarm, Alarm memory), le poêle a cessé de brûler et attend l'utilisateur : il est affiché
+  éteint, « allumer » est refusé, et le bouton **Clear alarm** efface l'alarme, ce qui lance le nettoyage final ; le
+  poêle s'éteint ensuite et peut être rallumé.
 
 </details>
 
