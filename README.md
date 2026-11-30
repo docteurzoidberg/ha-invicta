@@ -1,34 +1,106 @@
-**🇫🇷 [Lire ce document en français](README.fr.md)** · 🇬🇧 English
+<p align="right"><b>🇫🇷 <a href="README.fr.md">Lire en français</a></b> · 🇬🇧 English</p>
 
-# Invicta (WiNET Control) for Home Assistant
+<p align="center">
+  <img src="logo_invicta.png" alt="Invicta" width="280">
+</p>
 
-[![GitHub Release][releases-shield]][releases]
-[![License][license-shield]](LICENSE)
-[![hacs][hacsbadge]][hacs]
+<h1 align="center">Invicta WiNET Control for Home Assistant</h1>
 
-Custom integration that monitors and controls a pellet stove fitted with a **WiNET Control** Wi-Fi module
-(Net Software), locally and without any cloud: Home Assistant talks to the module's own web server, the one behind
-its built-in web page.
+<p align="center">
+  Local control of your pellet stove from Home Assistant: no cloud, no app, just your Wi-Fi module.
+</p>
 
-![logo][logoimg]
+<p align="center">
+  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge" alt="HACS Custom"></a>
+  <img src="https://img.shields.io/badge/Home%20Assistant-2026.11%2B-18BCF2.svg?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Home Assistant 2026.11+">
+  <img src="https://img.shields.io/badge/IoT%20class-local%20polling-4CAF50.svg?style=for-the-badge" alt="Local polling">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/docteurzoidberg/ha-invicta.svg?style=for-the-badge" alt="License"></a>
+  <a href="https://github.com/docteurzoidberg/ha-invicta/commits/master"><img src="https://img.shields.io/github/last-commit/docteurzoidberg/ha-invicta.svg?style=for-the-badge" alt="Last commit"></a>
+</p>
 
-> **Status: work in progress.** Tested on a single stove, an Invicta Fontica 8. Other stoves with a WiNET module
-> may work, but their register maps can differ. Reports from other models are welcome (see
-> [Contributing](#contributing)).
+<p align="center">
+  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=docteurzoidberg&repository=ha-invicta&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Open in HACS"></a>
+  <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=invicta"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Add the integration"></a>
+</p>
 
-## Tested hardware
+<p align="center">
+  <img src="docs/images/card.png" alt="The Invicta Lovelace card showing a stove at work" width="460">
+</p>
 
-| Stove | Module product model | Module firmware |
-|---|---|---|
-| Invicta Fontica 8 | `L023_1` (model 1) | 0.42 |
+> [!NOTE]
+> **Work in progress.** Tested on one stove, an Invicta Fontica 8. Other stoves fitted with a WiNET Control module
+> may work, but their registers can differ: [tell us how it goes](#-contributing)!
 
-## What you get
+## ✨ Features
 
-One device per stove, with these entities:
+- 🌡️ **Thermostat**: heat / off, set point from 5 to 40 °C in 0.5 °C steps, room temperature.
+- 🔥 **On / off** with safeguards, so the stove is never toggled the wrong way.
+- ⚡ **Power** from 2 to 5, and **room fan** from 50 to 100 %.
+- 📊 **Status** of the stove (ignition, working, cleaning, stand-by, alarm…) and **alarms**, one sensor each.
+- 🔔 **Firmware update** notice when the module offers one.
+- 🏠 **100 % local**: Home Assistant talks to the module's own web server, like its built-in web page does.
+- 🛟 **Resilient polling**: one request at a time, backs off on errors, recovers on its own.
+
+## 📸 Screenshots
+
+| Device page | Lovelace card, three colours |
+|:---:|:---:|
+| <img src="docs/images/device.png" alt="Device page in Home Assistant" width="480"> | <img src="docs/images/card-colors.png" alt="Card in red, black and grey" width="320"> |
+
+The card is a separate project: [ha-lovelace-invicta](https://github.com/docteurzoidberg/ha-lovelace-invicta).
+
+## 🔥 Supported stoves
+
+| Stove | Module product model | Module firmware | Status |
+|---|---|---|:---:|
+| Invicta Fontica 8 | `L023_1` (model 1) | 0.42 | ✅ tested |
+| Other stoves with a WiNET Control module | ? | ? | ❔ untested, reports welcome |
+
+The product model and firmware version are shown on the module's web page (`http://<module IP>/`).
+
+## 📦 Installation
+
+The integration is not in the Home Assistant Marketplace yet.
+
+### HACS (recommended)
+
+1. Click the **Open in HACS** button above, or add `https://github.com/docteurzoidberg/ha-invicta` as a custom
+   repository (type: integration).
+2. Install **Invicta (Winet Based) Wifi Pellet Stove**.
+3. Restart Home Assistant.
+
+<details>
+<summary>Manual installation</summary>
+
+1. Copy `custom_components/invicta` from this repository into the `custom_components` folder of your Home Assistant
+   configuration (create the folder if needed).
+2. Restart Home Assistant.
+
+</details>
+
+## ⚙️ Configuration
+
+1. Give the WiNET module a **fixed IP address** (DHCP reservation on your router).
+2. Click the **Add integration** button above, or go to **Settings** > **Devices & services** > **Add integration**
+   and search for **Invicta**.
+3. Enter the IP address of the module. The integration reads the stove once before creating the entry.
+
+<details>
+<summary>Removal</summary>
+
+**Settings** > **Devices & services** > **Invicta** > **Delete**, then delete the `custom_components/invicta`
+folder (or uninstall from HACS) and restart Home Assistant.
+
+</details>
+
+## 🧩 Entities
+
+<details>
+<summary>One device per stove, 24 entities (click to expand)</summary>
 
 | Entity | Type | Details |
 |---|---|---|
-| Thermostat | `climate` | heat / off, set point from 5 to 40 °C in 0.5 °C steps, room temperature |
+| Thermostat | `climate` | heat / off, set point 5 to 40 °C in 0.5 °C steps, room temperature |
 | Turn on | `switch` | turns the stove on and off |
 | Power control | `number` | power 2 to 5 |
 | Room ventilation fan | `fan` | 50 to 100 % in 5 % steps (the fan of this stove cannot be switched off) |
@@ -39,46 +111,31 @@ One device per stove, with these entities:
 | One binary sensor per alarm | `binary_sensor` | extractor malfunction, failed ignition, no pellets, open pellet compartment, thermal safety, smoke over-temperature, smoke probe failure |
 | Firmware update | `binary_sensor` | on when the module offers a firmware update (diagnostic) |
 | Offline error | `binary_sensor` | on when the stove status cannot be read (diagnostic) |
-| Name, Host, Wi-Fi signal strength, Product model | `sensor` | diagnostic; the last three are disabled by default |
+| Name, Host, Wifi signal strength, Product model | `sensor` | diagnostic; the last three are disabled by default |
 
 The module firmware version is shown on the device page.
 
-## How it works
+</details>
+
+## 🛠️ How it works
+
+<details>
+<summary>Polling, on / off safeguards and alarms</summary>
 
 - **Local polling.** The integration reads the module every 5 seconds (stove status, temperatures, power, alarms,
   then the fan), one request at a time, as the module's own web page does. After a failed read it waits longer
   each time (up to 60 s); entities become unavailable after 3 failures in a row and come back on their own. The
   module status (firmware version and update flag) is read once an hour.
 - **On and off are a toggle.** The module has a single "change status" command that flips the stove on or off.
-  To avoid flipping it the wrong way, the integration only sends it when the current state calls for it: "turn
-  on" only when the stove is Off, "turn off" only when it is not Off, never while the state is unknown, never
-  during the final cleaning, and never twice within 30 s while the state has not changed yet.
+  To avoid flipping it the wrong way, the integration only sends it when the current state calls for it: "turn on"
+  only when the stove is Off, "turn off" only when it is not Off, never while the state is unknown, never during
+  the final cleaning, and never twice within 30 s while the state has not changed yet.
 - **Alarms.** As on the module web page, the alarm states (Alarm, Alarm memory) count as on. Turning the stove off
   in an alarm state clears the alarm and starts the final cleaning.
 
-## Installation
+</details>
 
-The integration is not in the Home Assistant Marketplace yet.
-
-**Manual:**
-
-1. Copy `custom_components/invicta` from this repository into the `custom_components` folder of your Home
-   Assistant configuration (create the folder if needed).
-2. Restart Home Assistant.
-
-**HACS:** add `https://github.com/docteurzoidberg/ha-invicta` as a custom repository (type: integration), install
-"Invicta (Winet Based) Wifi Pellet Stove", then restart Home Assistant.
-
-## Configuration
-
-1. Give the WiNET module a fixed IP address (DHCP reservation on your router).
-2. In Home Assistant: **Settings** > **Devices & services** > **Add integration**, search for **Invicta**.
-3. Enter the IP address of the module. The integration reads the stove once before creating the entry.
-
-To remove it: **Settings** > **Devices & services** > **Invicta** > **Delete**, then delete the
-`custom_components/invicta` folder and restart.
-
-## Known limitations
+## ⚠️ Known limitations
 
 - **One stove per product model.** The entry and its entities are identified by the module product model (the
   module exposes no serial number), so two stoves of the same model cannot be added side by side.
@@ -90,12 +147,10 @@ To remove it: **Settings** > **Devices & services** > **Invicta** > **Delete**, 
   working; adding a new stove from the UI may need checking with that release.
 - No discovery: the IP address must be entered by hand.
 
-## Lovelace card
+## 🧪 Development
 
-A matching card that draws the stove with an animated flame and its controls:
-[docteurzoidberg/ha-lovelace-invicta](https://github.com/docteurzoidberg/ha-lovelace-invicta).
-
-## Development
+<details>
+<summary>Tests and fake module</summary>
 
 ```bash
 pip install -r requirements_test.txt
@@ -112,19 +167,13 @@ python -m tests.fake_winet --port 18080
 
 Never test commands against a real stove you are not watching.
 
-## Contributing
+</details>
+
+## 🤝 Contributing
 
 Issues and pull requests are welcome, especially reports from other WiNET stoves: the stove brand and model, the
-module product model and firmware version (shown on the module web page), and what works or not. See
-[CONTRIBUTING.md](CONTRIBUTING.md).
+module product model and firmware version, and what works or not. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-This project is not affiliated with Invicta or Net Software.
+## 📄 License
 
-***
-
-[hacs]: https://hacs.xyz
-[hacsbadge]: https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge
-[logoimg]: logo_invicta.png
-[license-shield]: https://img.shields.io/github/license/docteurzoidberg/ha-invicta.svg?style=for-the-badge
-[releases-shield]: https://img.shields.io/github/release/docteurzoidberg/ha-invicta.svg?style=for-the-badge
-[releases]: https://github.com/docteurzoidberg/ha-invicta/releases
+[MIT](LICENSE). This project is not affiliated with Invicta or Net Software.

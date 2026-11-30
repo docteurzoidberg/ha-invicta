@@ -1,30 +1,102 @@
-🇫🇷 Français · **🇬🇧 [Read this document in English](README.md)**
+<p align="right">🇫🇷 Français · <b>🇬🇧 <a href="README.md">Read in English</a></b></p>
 
-# Invicta (WiNET Control) pour Home Assistant
+<p align="center">
+  <img src="logo_invicta.png" alt="Invicta" width="280">
+</p>
 
-[![GitHub Release][releases-shield]][releases]
-[![License][license-shield]](LICENSE)
-[![hacs][hacsbadge]][hacs]
+<h1 align="center">Invicta WiNET Control pour Home Assistant</h1>
 
-Intégration personnalisée qui surveille et pilote un poêle à granulés équipé d'un module Wi-Fi **WiNET Control**
-(Net Software), en local et sans aucun cloud : Home Assistant dialogue avec le serveur web du module, celui qui sert
-sa page web intégrée.
+<p align="center">
+  Pilotez votre poêle à granulés depuis Home Assistant, en local : ni cloud, ni appli, juste votre module Wi-Fi.
+</p>
 
-![logo][logoimg]
+<p align="center">
+  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5.svg?style=for-the-badge" alt="HACS Custom"></a>
+  <img src="https://img.shields.io/badge/Home%20Assistant-2026.11%2B-18BCF2.svg?style=for-the-badge&logo=homeassistant&logoColor=white" alt="Home Assistant 2026.11+">
+  <img src="https://img.shields.io/badge/IoT%20class-local%20polling-4CAF50.svg?style=for-the-badge" alt="Local polling">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/docteurzoidberg/ha-invicta.svg?style=for-the-badge" alt="Licence"></a>
+  <a href="https://github.com/docteurzoidberg/ha-invicta/commits/master"><img src="https://img.shields.io/github/last-commit/docteurzoidberg/ha-invicta.svg?style=for-the-badge" alt="Dernier commit"></a>
+</p>
 
-> **État : en développement.** Testée sur un seul poêle, un Invicta Fontica 8. D'autres poêles équipés d'un module
-> WiNET peuvent fonctionner, mais leurs registres peuvent différer. Les retours sur d'autres modèles sont les
-> bienvenus (voir [Contribuer](#contribuer)).
+<p align="center">
+  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=docteurzoidberg&repository=ha-invicta&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Ouvrir dans HACS"></a>
+  <a href="https://my.home-assistant.io/redirect/config_flow_start/?domain=invicta"><img src="https://my.home-assistant.io/badges/config_flow_start.svg" alt="Ajouter l'intégration"></a>
+</p>
 
-## Matériel testé
+<p align="center">
+  <img src="docs/images/card.png" alt="La carte Lovelace Invicta, poêle en chauffe" width="460">
+</p>
 
-| Poêle | Modèle du module | Firmware du module |
-|---|---|---|
-| Invicta Fontica 8 | `L023_1` (modèle 1) | 0.42 |
+> [!NOTE]
+> **En développement.** Testée sur un poêle, un Invicta Fontica 8. D'autres poêles équipés d'un module WiNET Control
+> peuvent fonctionner, mais leurs registres peuvent différer : [racontez-nous](#-contribuer) !
 
-## Ce que vous obtenez
+## ✨ Fonctionnalités
 
-Un appareil par poêle, avec ces entités :
+- 🌡️ **Thermostat** : chauffage / arrêt, consigne de 5 à 40 °C par pas de 0,5 °C, température de la pièce.
+- 🔥 **Marche / arrêt** protégés, pour ne jamais basculer le poêle dans le mauvais sens.
+- ⚡ **Puissance** de 2 à 5, et **ventilation** de 50 à 100 %.
+- 📊 **État** du poêle (allumage, chauffe, nettoyage, veille, alarme…) et **alarmes**, chacune son capteur.
+- 🔔 **Mise à jour du firmware** signalée quand le module en propose une.
+- 🏠 **100 % local** : Home Assistant dialogue avec le serveur web du module, comme sa page web intégrée.
+- 🛟 **Lecture robuste** : une requête à la fois, délai croissant après une erreur, reprise automatique.
+
+## 📸 Captures
+
+| Page de l'appareil | Carte Lovelace, trois couleurs |
+|:---:|:---:|
+| <img src="docs/images/device.png" alt="Page de l'appareil dans Home Assistant" width="480"> | <img src="docs/images/card-colors.png" alt="Carte en rouge, noir et gris" width="320"> |
+
+La carte est un projet à part : [ha-lovelace-invicta](https://github.com/docteurzoidberg/ha-lovelace-invicta).
+
+## 🔥 Poêles pris en charge
+
+| Poêle | Modèle du module | Firmware du module | État |
+|---|---|---|:---:|
+| Invicta Fontica 8 | `L023_1` (modèle 1) | 0.42 | ✅ testé |
+| Autres poêles avec un module WiNET Control | ? | ? | ❔ non testé, retours bienvenus |
+
+Le modèle et la version du firmware sont affichés sur la page web du module (`http://<IP du module>/`).
+
+## 📦 Installation
+
+L'intégration n'est pas encore dans le Marketplace de Home Assistant.
+
+### HACS (recommandé)
+
+1. Cliquez sur le bouton **Ouvrir dans HACS** ci-dessus, ou ajoutez `https://github.com/docteurzoidberg/ha-invicta`
+   comme dépôt personnalisé (type : intégration).
+2. Installez **Invicta (Winet Based) Wifi Pellet Stove**.
+3. Redémarrez Home Assistant.
+
+<details>
+<summary>Installation à la main</summary>
+
+1. Copiez `custom_components/invicta` de ce dépôt dans le dossier `custom_components` de votre configuration Home
+   Assistant (créez-le au besoin).
+2. Redémarrez Home Assistant.
+
+</details>
+
+## ⚙️ Configuration
+
+1. Donnez une **adresse IP fixe** au module WiNET (réservation DHCP sur votre box ou votre routeur).
+2. Cliquez sur le bouton **Ajouter l'intégration** ci-dessus, ou allez dans **Paramètres** > **Appareils et
+   services** > **Ajouter une intégration** et cherchez **Invicta**.
+3. Saisissez l'adresse IP du module. L'intégration lit le poêle une fois avant de créer l'entrée.
+
+<details>
+<summary>Désinstallation</summary>
+
+**Paramètres** > **Appareils et services** > **Invicta** > **Supprimer**, puis supprimez le dossier
+`custom_components/invicta` (ou désinstallez depuis HACS) et redémarrez Home Assistant.
+
+</details>
+
+## 🧩 Entités
+
+<details>
+<summary>Un appareil par poêle, 24 entités (cliquez pour déplier)</summary>
 
 | Entité | Type | Détails |
 |---|---|---|
@@ -43,7 +115,12 @@ Un appareil par poêle, avec ces entités :
 
 Les noms d'entités et les états sont en anglais. La version du firmware du module figure sur la page de l'appareil.
 
-## Fonctionnement
+</details>
+
+## 🛠️ Fonctionnement
+
+<details>
+<summary>Lecture, protections de la marche / arrêt et alarmes</summary>
 
 - **Lecture en local.** L'intégration lit le module toutes les 5 secondes (état du poêle, températures, puissance,
   alarmes, puis ventilation), une requête à la fois, comme la page web du module. Après un échec, elle attend de plus
@@ -56,30 +133,9 @@ Les noms d'entités et les états sont en anglais. La version du firmware du mod
 - **Alarmes.** Comme sur la page web du module, les états d'alarme (Alarm, Alarm memory) comptent comme « allumé ».
   Éteindre le poêle en alarme efface l'alarme et lance le nettoyage final.
 
-## Installation
+</details>
 
-L'intégration n'est pas encore dans le Marketplace de Home Assistant.
-
-**À la main :**
-
-1. Copiez `custom_components/invicta` de ce dépôt dans le dossier `custom_components` de votre configuration Home
-   Assistant (créez-le au besoin).
-2. Redémarrez Home Assistant.
-
-**HACS :** ajoutez `https://github.com/docteurzoidberg/ha-invicta` comme dépôt personnalisé (type : intégration),
-installez « Invicta (Winet Based) Wifi Pellet Stove », puis redémarrez Home Assistant.
-
-## Configuration
-
-1. Donnez une adresse IP fixe au module WiNET (réservation DHCP sur votre box ou votre routeur).
-2. Dans Home Assistant : **Paramètres** > **Appareils et services** > **Ajouter une intégration**, cherchez
-   **Invicta**.
-3. Saisissez l'adresse IP du module. L'intégration lit le poêle une fois avant de créer l'entrée.
-
-Pour la retirer : **Paramètres** > **Appareils et services** > **Invicta** > **Supprimer**, puis supprimez le dossier
-`custom_components/invicta` et redémarrez.
-
-## Limites connues
+## ⚠️ Limites connues
 
 - **Un seul poêle par modèle de module.** L'entrée et ses entités sont identifiées par le modèle du module (qui ne
   donne aucun numéro de série) : deux poêles du même modèle ne peuvent pas être ajoutés ensemble.
@@ -91,12 +147,10 @@ Pour la retirer : **Paramètres** > **Appareils et services** > **Invicta** > **
   avec cette version.
 - Pas de découverte automatique : l'adresse IP se saisit à la main.
 
-## Carte Lovelace
+## 🧪 Développement
 
-Une carte assortie, qui dessine le poêle avec une flamme animée et ses commandes :
-[docteurzoidberg/ha-lovelace-invicta](https://github.com/docteurzoidberg/ha-lovelace-invicta).
-
-## Développement
+<details>
+<summary>Tests et faux module</summary>
 
 ```bash
 pip install -r requirements_test.txt
@@ -113,19 +167,13 @@ python -m tests.fake_winet --port 18080
 
 N'essayez jamais de commandes sur un vrai poêle que vous ne surveillez pas.
 
-## Contribuer
+</details>
+
+## 🤝 Contribuer
 
 Les tickets et les pull requests sont les bienvenus, surtout les retours d'autres poêles WiNET : marque et modèle du
-poêle, modèle et version du firmware du module (affichés sur la page web du module), et ce qui marche ou non. Voir
-[CONTRIBUTING.md](CONTRIBUTING.md).
+poêle, modèle et version du firmware du module, et ce qui marche ou non. Voir [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Ce projet n'est affilié ni à Invicta ni à Net Software.
+## 📄 Licence
 
-***
-
-[hacs]: https://hacs.xyz
-[hacsbadge]: https://img.shields.io/badge/HACS-Custom-orange.svg?style=for-the-badge
-[logoimg]: logo_invicta.png
-[license-shield]: https://img.shields.io/github/license/docteurzoidberg/ha-invicta.svg?style=for-the-badge
-[releases-shield]: https://img.shields.io/github/release/docteurzoidberg/ha-invicta.svg?style=for-the-badge
-[releases]: https://github.com/docteurzoidberg/ha-invicta/releases
+[MIT](LICENSE). Ce projet n'est affilié ni à Invicta ni à Net Software.
