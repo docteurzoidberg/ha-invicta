@@ -17,9 +17,11 @@ requests in flight at the same time. The aiopelletstove library sends the same
 bodies with the standard form Content-Type, which module firmware 0.42 accepts
 (verified on 2026-11-30), and reads each written register back.
 """
+
 from custom_components.invicta.api import InvictaApiClient
 
 from .fake_winet import FakeWinet
+
 
 def bodies(fake: FakeWinet, path: str) -> list[str]:
     """Raw bodies received on one endpoint."""
@@ -60,4 +62,8 @@ async def test_on_off_matches_webapp(api: InvictaApiClient, fake: FakeWinet) -> 
     fake.requests.clear()
     await api.turn_off()
     # The status is read twice first (key=020&category=2, as the web UI polls), then 022.
-    assert bodies(fake, "/ajax/get-registers") == ["key=020&category=2", "key=020&category=2", "key=022"]
+    assert bodies(fake, "/ajax/get-registers") == [
+        "key=020&category=2",
+        "key=020&category=2",
+        "key=022",
+    ]

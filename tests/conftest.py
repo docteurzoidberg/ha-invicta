@@ -1,11 +1,12 @@
 """Shared fixtures: a fake Winet module served on a local port, and the API client."""
+
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
 
 import aiohttp
-import pytest
 from aiohttp import web
+import pytest
 
 from custom_components.invicta.api import InvictaApiClient
 

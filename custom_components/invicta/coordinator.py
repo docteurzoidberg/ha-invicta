@@ -1,16 +1,17 @@
 """The Invicta integration."""
+
 from __future__ import annotations
 
 from datetime import timedelta
 
 from aiopelletstove import PelletStoveError
-
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
+from .api import InvictaApiClient, InvictaApiData
 from .const import DOMAIN, LOGGER
-from .api import InvictaApiData, InvictaApiClient
 
 # Seconds between two reads of the stove.
 POLL_INTERVAL = 5.0
@@ -28,18 +29,25 @@ def retry_delay(base_delay: float, failures: int) -> float:
     return min(base_delay * 2 ** (failures - 1), MAX_RETRY_DELAY)
 
 
+type InvictaConfigEntry = ConfigEntry[InvictaDataUpdateCoordinator]
+
+
 class InvictaDataUpdateCoordinator(DataUpdateCoordinator[InvictaApiData]):
     """Reads the stove at a fixed rhythm; the only place that polls it."""
+
+    config_entry: InvictaConfigEntry
 
     def __init__(
         self,
         hass: HomeAssistant,
+        config_entry: InvictaConfigEntry,
         api: InvictaApiClient,
     ) -> None:
         """Initialize the Coordinator."""
         super().__init__(
             hass,
             LOGGER,
+            config_entry=config_entry,
             name=DOMAIN,
             update_interval=timedelta(seconds=POLL_INTERVAL),
         )

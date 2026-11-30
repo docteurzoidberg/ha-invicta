@@ -1,16 +1,18 @@
 """Config flow for Invicta integration."""
-from __future__ import annotations
-from typing import Any
-import voluptuous as vol
-from aiopelletstove import PelletStoveError
 
+from __future__ import annotations
+
+from typing import Any
+
+from aiopelletstove import PelletStoveError
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+import voluptuous as vol
 
-from .const import DOMAIN, LOGGER, CONF_HOST
 from .api import InvictaApiClient
+from .const import CONF_HOST, DOMAIN, LOGGER
 
 STEP_USER_DATA_SCHEMA = vol.Schema({vol.Required(CONF_HOST): str})
 
@@ -31,7 +33,7 @@ def normalize_host(host: str) -> str:
     host = host.strip()
     for scheme in ("http://", "https://"):
         if host.lower().startswith(scheme):
-            host = host[len(scheme):]
+            host = host[len(scheme) :]
     return host.rstrip("/")
 
 
@@ -46,9 +48,7 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._productmodel: str = ""
 
     # ENTRYPOINT
-    async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Start the user flow (config step entrypoint)"""
 
         # TODO: Launch stove discovery

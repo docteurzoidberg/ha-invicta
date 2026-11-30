@@ -166,8 +166,19 @@ reached at that moment.
 
 ```bash
 pip install -r requirements_test.txt
-pytest
+pytest tests
 ```
+
+`tests_ha/` runs the integration inside Home Assistant (setup, retry, unload, config flow) with
+pytest-homeassistant-custom-component, in a separate environment since that harness pins its own Home Assistant
+release:
+
+```bash
+pip install -r requirements_test_ha.txt
+pytest -p no:cacheprovider tests_ha
+```
+
+The CI runs both, `ruff check` and `ruff format --check`, hassfest and the HACS validation.
 
 The tests run against `tests/fake_winet.py`, a fake WiNET module modelled on a real one (registers per category,
 command acknowledgements, fault injection, detection of overlapping requests). It can also run on its own, for

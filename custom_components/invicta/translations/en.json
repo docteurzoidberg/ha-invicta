@@ -1,19 +1,22 @@
 {
-    "config": {
-        "step": {
-            "manual_device_entry": {
-                "title": "Stove's IP Address",
-                "description": "If you need help with the configuration have a look here: https://github.com/docteurzoidberg/ha-invicta",
-                "data": {
-                    "host": "IP Address"
-                }
-            }
+  "config": {
+    "step": {
+      "manual_device_entry": {
+        "title": "WiNET module",
+        "description": "IP address of the stove's WiNET Control module. Give it a fixed address on your router first.",
+        "data": {
+          "host": "IP address"
         },
-        "error": {
-            "auth": "Username/Password is wrong."
-        },
-        "abort": {
-            "single_instance_allowed": "Only a single instance is allowed."
+        "data_description": {
+          "host": "For example 192.168.1.50, without http://."
         }
+      }
+    },
+    "error": {
+      "cannot_connect": "The module does not answer, or its answer is not understood. Check the address and that the stove is powered."
+    },
+    "abort": {
+      "already_configured": "This stove (or another of the same module model) is already set up."
     }
+  }
 }

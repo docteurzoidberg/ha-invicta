@@ -1,15 +1,14 @@
 """Invicta button entities."""
+
 from __future__ import annotations
 
 from aiopelletstove import PowerResult
 from homeassistant.components.button import ButtonEntity, ButtonEntityDescription
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN
-from .coordinator import InvictaDataUpdateCoordinator
+from .coordinator import InvictaConfigEntry
 from .entity import InvictaEntity
 
 CLEAR_ALARM = ButtonEntityDescription(
@@ -21,11 +20,11 @@ CLEAR_ALARM = ButtonEntityDescription(
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: InvictaConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Configure button entities."""
-    coordinator: InvictaDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     async_add_entities([InvictaClearAlarmButton(coordinator, CLEAR_ALARM)])
 
 

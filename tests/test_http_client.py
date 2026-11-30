@@ -1,11 +1,12 @@
 """HTTP behaviour through the library: shared session, one request at a time, timeout."""
+
 import asyncio
 
 import aiohttp
+from aiopelletstove import PelletStoveConnectionError
 import pytest
 
 from custom_components.invicta.api import InvictaApiClient
-from aiopelletstove import PelletStoveConnectionError
 
 from .fake_winet import FakeWinet
 
@@ -45,7 +46,9 @@ async def test_concurrent_calls_never_overlap(api: InvictaApiClient, fake: FakeW
     assert fake.overlaps == 0
 
 
-async def test_slow_module_times_out(session: aiohttp.ClientSession, stove_host: str, fake: FakeWinet) -> None:
+async def test_slow_module_times_out(
+    session: aiohttp.ClientSession, stove_host: str, fake: FakeWinet
+) -> None:
     """A request the module does not answer in time fails, and the next one works."""
     api = InvictaApiClient(session, stove_host, request_timeout=0.2)
     fake.add_fault("slow", count=1, delay=1.0)
@@ -58,6 +61,4 @@ async def test_slow_module_times_out(session: aiohttp.ClientSession, stove_host:
 async def test_form_encoding(api: InvictaApiClient, fake: FakeWinet) -> None:
     """Bodies are standard form encoding; module firmware 0.42 accepts it (verified)."""
     await api.poll()
-    assert {r.content_type.lower() for r in fake.requests} == {
-        "application/x-www-form-urlencoded"
-    }
+    assert {r.content_type.lower() for r in fake.requests} == {"application/x-www-form-urlencoded"}

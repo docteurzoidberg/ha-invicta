@@ -1,4 +1,5 @@
 """Stove data and commands for the entities, on top of the aiopelletstove library."""
+
 from __future__ import annotations
 
 import asyncio
@@ -163,8 +164,11 @@ class InvictaApiData:
         self.pending_power = stove.pending_power
         self.status = decode_status(int(state.power_state))
         self.alarms = sorted(
-            (InvictaDeviceAlarm[alarm.name] for alarm in state.alarms or ()
-             if alarm.name in InvictaDeviceAlarm.__members__),
+            (
+                InvictaDeviceAlarm[alarm.name]
+                for alarm in state.alarms or ()
+                if alarm.name in InvictaDeviceAlarm.__members__
+            ),
             key=lambda alarm: alarm.value,
         )
         if state.air_temperature is not None:
@@ -296,9 +300,7 @@ class InvictaApiClient:
         """init"""
         self.stove_ip = host
         self._data = InvictaApiData(host)
-        self._stove = PelletStove(
-            host, session=session, timeout=request_timeout, dialect=DIALECT
-        )
+        self._stove = PelletStove(host, session=session, timeout=request_timeout, dialect=DIALECT)
         self._module_status_due = 0.0
 
     @property

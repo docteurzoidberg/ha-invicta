@@ -14,12 +14,13 @@ Control endpoints (standalone use), all POST with a JSON body:
   /_fake/registers {"2": 4, "3": 8}                              set raw register values
 and GET /_fake/stats returns request counters.
 """
+
 from __future__ import annotations
 
 import argparse
 import asyncio
-import json
 from dataclasses import dataclass, field
+import json
 from pathlib import Path
 from urllib.parse import parse_qsl
 
@@ -240,7 +241,9 @@ class FakeWinet:
             return web.Response(text=text, content_type="application/json")
         return web.json_response(payload)
 
-    async def _apply_fault(self, request: web.Request, fault: Fault | None) -> web.StreamResponse | None:
+    async def _apply_fault(
+        self, request: web.Request, fault: Fault | None
+    ) -> web.StreamResponse | None:
         """Return a faulty response, or None to answer normally."""
         if fault is None:
             return None
@@ -248,7 +251,9 @@ class FakeWinet:
             await asyncio.sleep(fault.delay)
             return None
         if fault.mode == "garbage":
-            return web.Response(text="File: '/ajax/get-registers' Not Found!", content_type="text/html")
+            return web.Response(
+                text="File: '/ajax/get-registers' Not Found!", content_type="text/html"
+            )
         if fault.mode == "http_500":
             return web.Response(status=500, text="Internal error")
         if fault.mode == "drop":

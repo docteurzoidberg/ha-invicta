@@ -1,4 +1,5 @@
 """Support for Invicta Binary Sensors."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -9,15 +10,13 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .coordinator import InvictaDataUpdateCoordinator
-from .const import DOMAIN
-from .entity import InvictaEntity
 from .api import InvictaApiData
+from .coordinator import InvictaConfigEntry
+from .entity import InvictaEntity
 
 
 @dataclass
@@ -119,11 +118,11 @@ INVICTA_BINARY_SENSORS: tuple[InvictaBinarySensorEntityDescription, ...] = (
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: InvictaConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up a Invicta On/Off Sensor."""
-    coordinator: InvictaDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     async_add_entities(
         InvictaBinarySensor(coordinator=coordinator, description=description)

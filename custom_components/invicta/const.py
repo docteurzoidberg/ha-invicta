@@ -1,7 +1,10 @@
 """Constants for the Invicta integration."""
+
 from __future__ import annotations
+
 from enum import Enum
 import logging
+
 from homeassistant.const import (
     Platform,
 )

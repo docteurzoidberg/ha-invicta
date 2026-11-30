@@ -1,4 +1,5 @@
 """Flame height number sensors."""
+
 from __future__ import annotations
 
 from homeassistant.components.number import (
@@ -6,22 +7,21 @@ from homeassistant.components.number import (
     NumberEntityDescription,
     NumberMode,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN, LOGGER, MAX_POWER, MIN_POWER
-from .coordinator import InvictaDataUpdateCoordinator
+from .const import LOGGER, MAX_POWER, MIN_POWER
+from .coordinator import InvictaConfigEntry, InvictaDataUpdateCoordinator
 from .entity import InvictaEntity
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: InvictaConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up power"""
-    coordinator: InvictaDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     description = NumberEntityDescription(
         key="power",

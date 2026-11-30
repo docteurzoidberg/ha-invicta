@@ -1,10 +1,11 @@
 """Entities: thermostat, room fan and alarms sensor, driven against the fake module."""
+
 from types import SimpleNamespace
 
-import pytest
 from homeassistant.components.climate import HVACMode
 from homeassistant.const import ATTR_TEMPERATURE
 from homeassistant.exceptions import HomeAssistantError
+import pytest
 
 from custom_components.invicta.api import (
     InvictaApiClient,
@@ -30,9 +31,7 @@ class FakeCoordinator(SimpleNamespace):
 @pytest.fixture
 async def coordinator(api: InvictaApiClient) -> FakeCoordinator:
     await api.poll()
-    return FakeCoordinator(
-        api=api, data=api.data, device_info=None, refreshes=0
-    )
+    return FakeCoordinator(api=api, data=api.data, device_info=None, refreshes=0)
 
 
 def commands(fake: FakeWinet) -> list[dict[str, str]]:
@@ -73,7 +72,9 @@ async def test_thermostat_bounds(coordinator: FakeCoordinator) -> None:
     assert climate.target_temperature_step == 0.5
 
 
-@pytest.mark.parametrize(("target", "raw"), [(21.5, "43"), (5, "10"), (40, "80"), (2, "10"), (55, "80"), (20.4, "41")])
+@pytest.mark.parametrize(
+    ("target", "raw"), [(21.5, "43"), (5, "10"), (40, "80"), (2, "10"), (55, "80"), (20.4, "41")]
+)
 async def test_thermostat_set_temperature(
     coordinator: FakeCoordinator, fake: FakeWinet, target: float, raw: str
 ) -> None:
@@ -94,7 +95,9 @@ def test_fan_raw_to_percent(raw: int, percent: int) -> None:
     assert fan_percent_to_raw(percent) == raw
 
 
-@pytest.mark.parametrize(("percent", "raw"), [(0, 0), (30, 0), (52, 0), (53, 1), (77, 5), (100, 10)])
+@pytest.mark.parametrize(
+    ("percent", "raw"), [(0, 0), (30, 0), (52, 0), (53, 1), (77, 5), (100, 10)]
+)
 def test_fan_percent_to_raw_rounds_and_clamps(percent: int, raw: int) -> None:
     """Any percentage maps to the nearest step; below 50 % gives the minimum."""
     assert fan_percent_to_raw(percent) == raw
@@ -145,7 +148,9 @@ def alarms_sensor_value(api: InvictaApiClient) -> str:
         (8, 1 | 128, "Smoke probe failure, Open pellet compartment"),
     ],
 )
-async def test_alarms_sensor(api: InvictaApiClient, fake: FakeWinet, status: int, bits: int, text: str) -> None:
+async def test_alarms_sensor(
+    api: InvictaApiClient, fake: FakeWinet, status: int, bits: int, text: str
+) -> None:
     """The alarms sensor lists the active alarms with the web UI texts, in bit order."""
     fake.registers[2] = status
     fake.registers[3] = bits
@@ -262,7 +267,9 @@ async def test_turn_off_in_alarm_is_silent(api: InvictaApiClient, fake: FakeWine
     assert commands(fake) == []
 
 
-@pytest.mark.parametrize(("status", "available"), [(0, False), (4, False), (8, True), (9, True), (42, False)])
+@pytest.mark.parametrize(
+    ("status", "available"), [(0, False), (4, False), (8, True), (9, True), (42, False)]
+)
 async def test_clear_button_available_only_in_alarm(
     api: InvictaApiClient, fake: FakeWinet, clear_button, status: int, available: bool
 ) -> None:
@@ -271,7 +278,9 @@ async def test_clear_button_available_only_in_alarm(
     assert clear_button.available is available
 
 
-async def test_clear_button_clears_the_alarm(api: InvictaApiClient, fake: FakeWinet, clear_button) -> None:
+async def test_clear_button_clears_the_alarm(
+    api: InvictaApiClient, fake: FakeWinet, clear_button
+) -> None:
     fake.registers[2] = 8
     await api.poll()
     await clear_button.async_press()

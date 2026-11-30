@@ -1,4 +1,5 @@
 """Define switch func."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -6,14 +7,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN
-from .coordinator import InvictaDataUpdateCoordinator
-from .entity import InvictaEntity
 from .api import InvictaApiData
+from .coordinator import InvictaConfigEntry
+from .entity import InvictaEntity
 
 
 @dataclass()
@@ -24,9 +23,7 @@ class InvictaSwitchRequiredKeysMixin:
 
 
 @dataclass
-class InvictaSwitchEntityDescription(
-    SwitchEntityDescription, InvictaSwitchRequiredKeysMixin
-):
+class InvictaSwitchEntityDescription(SwitchEntityDescription, InvictaSwitchRequiredKeysMixin):
     """Describes a switch entity."""
 
 
@@ -42,11 +39,11 @@ INVICTA_SWITCHES: tuple[InvictaSwitchEntityDescription, ...] = (
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: InvictaConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Configure switch entities."""
-    coordinator: InvictaDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     async_add_entities(
         InvictaSwitch(coordinator=coordinator, description=description)

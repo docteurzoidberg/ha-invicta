@@ -1,4 +1,5 @@
 """Invicta Climate Entities."""
+
 from __future__ import annotations
 
 from typing import Any
@@ -9,21 +10,17 @@ from homeassistant.components.climate import (
     ClimateEntityFeature,
     HVACMode,
 )
-
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .coordinator import InvictaDataUpdateCoordinator
 from .const import (
-    DOMAIN,
     LOGGER,
     MAX_THERMOSTAT_TEMP,
     MIN_THERMOSTAT_TEMP,
 )
+from .coordinator import InvictaConfigEntry
 from .entity import InvictaEntity
-
 
 INVICTA_CLIMATES: tuple[ClimateEntityDescription, ...] = (
     ClimateEntityDescription(key="climate", name="Thermostat"),
@@ -32,11 +29,11 @@ INVICTA_CLIMATES: tuple[ClimateEntityDescription, ...] = (
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: InvictaConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Climate entity setup"""
-    coordinator: InvictaDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     async_add_entities(
         InvictaClimate(
             coordinator=coordinator,

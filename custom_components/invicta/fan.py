@@ -1,4 +1,5 @@
 """Room ventilation fan of the Invicta stove."""
+
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
@@ -10,14 +11,13 @@ from homeassistant.components.fan import (
     FanEntityDescription,
     FanEntityFeature,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN, LOGGER
-from .coordinator import InvictaDataUpdateCoordinator
-from .entity import InvictaEntity
 from .api import FAN_PERCENT_STEP, InvictaApiClient, InvictaApiData, fan_percent_to_raw
+from .const import LOGGER
+from .coordinator import InvictaConfigEntry
+from .entity import InvictaEntity
 
 
 @dataclass
@@ -46,15 +46,14 @@ INVICTA_FANS: tuple[InvictaFanEntityDescription, ...] = (
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: InvictaConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the fan"""
-    coordinator: InvictaDataUpdateCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     async_add_entities(
-        InvictaFan(coordinator=coordinator, description=description)
-        for description in INVICTA_FANS
+        InvictaFan(coordinator=coordinator, description=description) for description in INVICTA_FANS
     )
 
 

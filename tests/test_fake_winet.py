@@ -1,4 +1,5 @@
 """Self-checks of the fake Winet module used by the other tests."""
+
 import asyncio
 
 import aiohttp

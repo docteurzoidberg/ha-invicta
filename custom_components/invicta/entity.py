@@ -1,4 +1,5 @@
 """Platform for shared base classes for sensors."""
+
 from __future__ import annotations
 
 from collections.abc import Awaitable
@@ -47,16 +48,16 @@ class InvictaEntity(CoordinatorEntity[InvictaDataUpdateCoordinator]):
     async def async_set_power(self, on: bool) -> None:
         """Turn the stove on or off; tell the user when nothing could be sent."""
         api = self.coordinator.api
-        outcome: PowerCommandOutcome = await self.async_run(
-            api.turn_on() if on else api.turn_off()
-        )
+        outcome: PowerCommandOutcome = await self.async_run(api.turn_on() if on else api.turn_off())
         if outcome.result == PowerResult.PENDING:
             raise HomeAssistantError(
                 "Nothing sent: the stove has not confirmed the previous on/off command yet"
             )
-        if outcome.result == PowerResult.BLOCKED and on and decode_status(
-            int(outcome.state)
-        ) in ALARM_STATUSES:
+        if (
+            outcome.result == PowerResult.BLOCKED
+            and on
+            and decode_status(int(outcome.state)) in ALARM_STATUSES
+        ):
             raise HomeAssistantError(
                 "Nothing sent: the stove is in alarm; clear the alarm first (Clear alarm button)"
             )

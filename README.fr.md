@@ -167,8 +167,19 @@ GitHub est injoignable à ce moment-là.
 
 ```bash
 pip install -r requirements_test.txt
-pytest
+pytest tests
 ```
+
+`tests_ha/` fait tourner l'intégration dans Home Assistant (démarrage, nouvel essai, déchargement, parcours de
+configuration) avec pytest-homeassistant-custom-component, dans un environnement à part, car cet outil épingle sa
+propre version de Home Assistant :
+
+```bash
+pip install -r requirements_test_ha.txt
+pytest -p no:cacheprovider tests_ha
+```
+
+La CI lance les deux, `ruff check` et `ruff format --check`, hassfest et la validation HACS.
 
 Les tests tournent contre `tests/fake_winet.py`, un faux module WiNET calqué sur un vrai (registres par catégorie,
 acquittement des commandes, pannes simulées, détection des requêtes simultanées). Il peut aussi tourner seul, par

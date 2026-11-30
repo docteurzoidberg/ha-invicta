@@ -4,6 +4,7 @@ They were built with str() of the product model enum, so they contain the enum c
 name. The values below were read from a real Home Assistant on 2026-11-30: changing
 any of them creates new entities and loses their history.
 """
+
 from types import SimpleNamespace
 
 from homeassistant.helpers.entity import EntityDescription

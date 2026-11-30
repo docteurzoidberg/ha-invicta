@@ -1,0 +1,2 @@
+pytest-homeassistant-custom-component==0.13.375
+aiopelletstove @ https://github.com/docteurzoidberg/aiowinet/archive/1180e54d7fc813c826e304769e491dadf9d3a080.zip

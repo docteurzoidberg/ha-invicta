@@ -1,19 +1,22 @@
 {
-    "config": {
-        "step": {
-            "manual_device_entry": {
-                "title": "IP du poele",
-                "description": "If you need help with the configuration have a look here: https://github.com/docteurzoidberg/ha-invicta",
-                "data": {
-                    "host": "Adresse IP"
-                }
-            }
+  "config": {
+    "step": {
+      "manual_device_entry": {
+        "title": "Module WiNET",
+        "description": "Adresse IP du module WiNET Control du poêle. Donnez-lui d'abord une adresse fixe sur votre box.",
+        "data": {
+          "host": "Adresse IP"
         },
-        "error": {
-            "auth": "Username/Password is wrong."
-        },
-        "abort": {
-            "single_instance_allowed": "Only a single instance is allowed."
+        "data_description": {
+          "host": "Par exemple 192.168.1.50, sans http://."
         }
+      }
+    },
+    "error": {
+      "cannot_connect": "Le module ne répond pas, ou sa réponse n'est pas comprise. Vérifiez l'adresse et que le poêle est sous tension."
+    },
+    "abort": {
+      "already_configured": "Ce poêle (ou un autre du même modèle de module) est déjà configuré."
     }
+  }
 }
