@@ -36,13 +36,11 @@ class InvictaBinarySensorEntityDescription(
 INVICTA_BINARY_SENSORS: tuple[InvictaBinarySensorEntityDescription, ...] = (
     InvictaBinarySensorEntityDescription(
         key="on_off",
-        name="Power on",
         icon="mdi:power",
         value_fn=lambda data: data.is_on,
     ),
     InvictaBinarySensorEntityDescription(
         key="heating",
-        name="Heating",
         icon="mdi:fire",
         value_fn=lambda data: data.is_heating,
     ),
@@ -51,56 +49,48 @@ INVICTA_BINARY_SENSORS: tuple[InvictaBinarySensorEntityDescription, ...] = (
         # stays "error_offline" (unique ID); an unreachable module makes every entity
         # unavailable instead.
         key="error_offline",
-        name="Unknown status",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.error_offline,
         device_class=BinarySensorDeviceClass.PROBLEM,
     ),
     InvictaBinarySensorEntityDescription(
         key="alarm_extractor_malfunction",
-        name="Extractor malfunction Alarm",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.alarm_extractor_malfunction,
         device_class=BinarySensorDeviceClass.PROBLEM,
     ),
     InvictaBinarySensorEntityDescription(
         key="alarm_failed_ignition",
-        name="Failed ignition Alarm",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.alarm_failed_ignition,
         device_class=BinarySensorDeviceClass.PROBLEM,
     ),
     InvictaBinarySensorEntityDescription(
         key="alarm_no_pellets",
-        name="No pellets Alarm",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.alarm_no_pellets,
         device_class=BinarySensorDeviceClass.PROBLEM,
     ),
     InvictaBinarySensorEntityDescription(
         key="alarm_open_pellet_compartment",
-        name="Open pellet compartment Alarm",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.alarm_open_pellet_compartment,
         device_class=BinarySensorDeviceClass.PROBLEM,
     ),
     InvictaBinarySensorEntityDescription(
         key="alarm_thermal_safety",
-        name="Thermal safety Alarm",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.alarm_thermal_safety,
         device_class=BinarySensorDeviceClass.PROBLEM,
     ),
     InvictaBinarySensorEntityDescription(
         key="alarm_smoke_overtemp",
-        name="Smoke over temperature Alarm",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.alarm_smoke_overtemp,
         device_class=BinarySensorDeviceClass.PROBLEM,
     ),
     InvictaBinarySensorEntityDescription(
         key="firmware_update",
-        name="Firmware update",
         entity_category=EntityCategory.DIAGNOSTIC,
         # None (unknown) until the module status has been read.
         value_fn=lambda data: data.firmware_update,
@@ -108,7 +98,6 @@ INVICTA_BINARY_SENSORS: tuple[InvictaBinarySensorEntityDescription, ...] = (
     ),
     InvictaBinarySensorEntityDescription(
         key="alarm_smoke_probe_failure",
-        name="Smoke probe failure Alarm",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.alarm_smoke_probe_failure,
         device_class=BinarySensorDeviceClass.PROBLEM,

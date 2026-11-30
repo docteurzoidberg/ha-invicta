@@ -18,6 +18,7 @@ class InvictaEntity(CoordinatorEntity[InvictaDataUpdateCoordinator]):
     """Define a generic class for Invicta entities."""
 
     _attr_attribution = "Data provided by unpublished Winet Control API"
+    _attr_has_entity_name = True
 
     def __init__(
         self,
@@ -27,8 +28,9 @@ class InvictaEntity(CoordinatorEntity[InvictaDataUpdateCoordinator]):
         """Class initializer."""
         super().__init__(coordinator=coordinator)
         self.entity_description = description
-        # Set the Display name the User will see
-        self._attr_name = f"Stove {description.name}"
+        # Names are translated (strings.json, entity.<platform>.<key>) and shown after the
+        # device name. Entity IDs of existing installations are kept by the registry.
+        self._attr_translation_key = description.key
 
         # no serial number. generate unique id ?
         self._attr_unique_id = f"{description.key}_{coordinator.api.data.model}"

@@ -36,8 +36,6 @@ class InvictaFanEntityDescription(FanEntityDescription, InvictaFanRequiredKeysMi
 INVICTA_FANS: tuple[InvictaFanEntityDescription, ...] = (
     InvictaFanEntityDescription(
         key="fan",
-        name="Room ventilation Fan",
-        has_entity_name=True,
         set_fn=lambda api, speed: api.set_fan_speed(value=speed),
         value_fn=lambda data: True,
     ),

@@ -101,20 +101,23 @@ L'intégration n'est pas encore dans le Marketplace de Home Assistant.
 | Entité | Type | Détails |
 |---|---|---|
 | Thermostat | `climate` | chauffage / arrêt, consigne de 5 à 40 °C par pas de 0,5 °C, température de la pièce |
-| Turn on | `switch` | allume et éteint le poêle ; affiché éteint en alarme |
-| Clear alarm | `button` | efface une alarme (le poêle fait alors son nettoyage final et s'éteint) ; disponible seulement en alarme |
-| Power control | `number` | puissance de 2 à 5 |
-| Room ventilation fan | `fan` | de 50 à 100 % par pas de 5 % (la ventilation de ce poêle ne peut pas être coupée) |
-| Status | `sensor` | Off, Waiting flame, Power on, Working, Brazier cleaning, Final cleaning, Standby, Alarm, Alarm memory |
-| Alarms | `sensor` | alarmes actives, ou « No alarm » |
-| Read temperature, Set temperature, Power | `sensor` | valeurs actuelles |
-| Power on, Heating | `binary_sensor` | poêle allumé (tout état sauf Off, Alarm et Alarm memory), combustion à plein régime |
+| Marche/arrêt | `switch` | allume et éteint le poêle ; affiché éteint en alarme |
+| Effacer l'alarme | `button` | efface une alarme (le poêle fait alors son nettoyage final et s'éteint) ; disponible seulement en alarme |
+| Réglage de puissance | `number` | puissance de 2 à 5 |
+| Ventilation | `fan` | de 50 à 100 % par pas de 5 % (la ventilation de ce poêle ne peut pas être coupée) |
+| État | `sensor` | Off, Waiting flame, Power on, Working, Brazier cleaning, Final cleaning, Standby, Alarm, Alarm memory |
+| Alarmes | `sensor` | alarmes actives, ou « No alarm » |
+| Température ambiante, Consigne, Puissance | `sensor` | valeurs actuelles |
+| Allumé, Chauffe | `binary_sensor` | poêle allumé (tout état sauf Off, Alarm et Alarm memory), combustion à plein régime |
 | Un capteur binaire par alarme | `binary_sensor` | défaut de l'extracteur, échec d'allumage, plus de granulés, trappe à granulés ouverte, sécurité thermique, surchauffe des fumées, panne de la sonde des fumées |
-| Firmware update | `binary_sensor` | allumé quand le module propose une mise à jour de son firmware (diagnostic) |
-| Unknown status | `binary_sensor` | allumé quand le module renvoie un état du poêle inconnu de l'intégration ; quand le module ne répond plus, les entités deviennent indisponibles (diagnostic) |
-| Name, Host, Wifi signal strength, Product model | `sensor` | diagnostic ; les trois derniers sont désactivés par défaut |
+| Mise à jour du firmware | `binary_sensor` | allumé quand le module propose une mise à jour de son firmware (diagnostic) |
+| État inconnu | `binary_sensor` | allumé quand le module renvoie un état du poêle inconnu de l'intégration ; quand le module ne répond plus, les entités deviennent indisponibles (diagnostic) |
+| Nom du module, Adresse, Signal Wi-Fi, Modèle du module | `sensor` | diagnostic ; les trois derniers sont désactivés par défaut |
 
-Les noms d'entités et les états sont en anglais. La version du firmware du module figure sur la page de l'appareil.
+Les noms d'entités sont traduits (anglais et français) et suivent le nom de l'appareil, qui est le nom donné au
+module WiNET dans sa page web (16 caractères au plus, sans accent : le module les refuse). Les états restent en
+anglais. Les installations existantes gardent leurs entity_id. La version du firmware du module
+figure sur la page de l'appareil.
 
 </details>
 

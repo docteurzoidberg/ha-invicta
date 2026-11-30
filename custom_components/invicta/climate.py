@@ -22,9 +22,7 @@ from .const import (
 from .coordinator import InvictaConfigEntry
 from .entity import InvictaEntity
 
-INVICTA_CLIMATES: tuple[ClimateEntityDescription, ...] = (
-    ClimateEntityDescription(key="climate", name="Thermostat"),
-)
+INVICTA_CLIMATES: tuple[ClimateEntityDescription, ...] = (ClimateEntityDescription(key="climate"),)
 
 
 async def async_setup_entry(

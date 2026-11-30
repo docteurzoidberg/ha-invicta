@@ -25,7 +25,6 @@ async def async_setup_entry(
 
     description = NumberEntityDescription(
         key="power",
-        name="Power Control",
         icon="mdi:arrow-expand-vertical",
     )
 
@@ -63,7 +62,7 @@ class InvictaPowerControlEntity(InvictaEntity, NumberEntity):
         value_to_send: int = int(value)
         LOGGER.debug(
             "%s set power to %d with raw value %s",
-            self._attr_name,
+            self.entity_id,
             value,
             value_to_send,
         )

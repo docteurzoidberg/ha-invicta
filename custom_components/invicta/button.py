@@ -13,7 +13,6 @@ from .entity import InvictaEntity
 
 CLEAR_ALARM = ButtonEntityDescription(
     key="clear_alarm",
-    name="Clear alarm",
     icon="mdi:alarm-light-off-outline",
 )
 

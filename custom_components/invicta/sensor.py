@@ -40,13 +40,11 @@ Invicta_SENSORS: tuple[InvictaSensorEntityDescription, ...] = (
     InvictaSensorEntityDescription(
         key="power_set",
         icon="mdi:fire-circle",
-        name="Power",
         state_class=SensorStateClass.MEASUREMENT,
         value_fn=lambda data: data.power_set,
     ),
     InvictaSensorEntityDescription(
         key="temperature_set",
-        name="Set Temperature",
         state_class=SensorStateClass.MEASUREMENT,
         device_class=SensorDeviceClass.TEMPERATURE,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
@@ -54,7 +52,6 @@ Invicta_SENSORS: tuple[InvictaSensorEntityDescription, ...] = (
     ),
     InvictaSensorEntityDescription(
         key="temperature_read",
-        name="Read Temperature",
         state_class=SensorStateClass.MEASUREMENT,
         device_class=SensorDeviceClass.TEMPERATURE,
         native_unit_of_measurement=UnitOfTemperature.CELSIUS,
@@ -62,37 +59,31 @@ Invicta_SENSORS: tuple[InvictaSensorEntityDescription, ...] = (
     ),
     InvictaSensorEntityDescription(
         key="status",
-        name="Status",
         value_fn=lambda data: data.status.get_message(),
     ),
     InvictaSensorEntityDescription(
         key="alarms",
-        name="Alarms",
         value_fn=lambda data: data.alarms_text,
     ),
     InvictaSensorEntityDescription(
         key="name",
-        name="Name",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.name,
     ),
     InvictaSensorEntityDescription(
         key="host",
-        name="Host",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.host,
         entity_registry_enabled_default=False,
     ),
     InvictaSensorEntityDescription(
         key="wifi_signal",
-        name="Wifi Signal Strength",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.signal,
         entity_registry_enabled_default=False,
     ),
     InvictaSensorEntityDescription(
         key="product_model",
-        name="Product model",
         entity_category=EntityCategory.DIAGNOSTIC,
         value_fn=lambda data: data.model.get_message(),
         entity_registry_enabled_default=False,

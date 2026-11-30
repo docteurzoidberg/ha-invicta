@@ -30,7 +30,6 @@ class InvictaSwitchEntityDescription(SwitchEntityDescription, InvictaSwitchRequi
 INVICTA_SWITCHES: tuple[InvictaSwitchEntityDescription, ...] = (
     InvictaSwitchEntityDescription(
         key="on_off",
-        name="Turn On",
         # A command waiting for the stove's confirmation shows the requested state.
         value_fn=lambda data: data.shown_on,
     ),
