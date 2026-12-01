@@ -110,8 +110,13 @@ ALARM_MESSAGES = {
     InvictaDeviceAlarm.OPEN_PELLET_COMPARTMENT: "Open pellet compartment",
 }
 
-# Text of the alarms sensor when no alarm is active.
-NO_ALARM_TEXT = "No alarm"
+# States of the status sensor (enum sensor, translated by Home Assistant): every known status but
+# UNKNOWN, which the sensor reports as an unknown state.
+STATUS_KEYS = [s.name.lower() for s in InvictaDeviceStatus if s is not InvictaDeviceStatus.UNKNOWN]
+
+# States of the alarms sensor: no alarm, or the first active one, as the module web UI shows it.
+NO_ALARM_KEY = "none"
+ALARM_KEYS = [NO_ALARM_KEY, *(alarm.name.lower() for alarm in InvictaDeviceAlarm)]
 
 # Room fan (register 55): raw 0..10 means 50..100 % in 5 % steps.
 FAN_PERCENT_MIN = 50
@@ -217,11 +222,21 @@ class InvictaApiData:
         return self.status in [InvictaDeviceStatus.WORK]
 
     @property
-    def alarms_text(self) -> str:
-        """Active alarms, in register bit order (the web UI shows the first one)."""
-        if not self.alarms:
-            return NO_ALARM_TEXT
-        return ", ".join(alarm.get_message() for alarm in self.alarms)
+    def status_key(self) -> str | None:
+        """State of the status sensor: lower-case status name, None when unknown."""
+        if self.status is InvictaDeviceStatus.UNKNOWN:
+            return None
+        return self.status.name.lower()
+
+    @property
+    def alarm_keys(self) -> list[str]:
+        """Active alarms, in register bit order, as lower-case names."""
+        return [alarm.name.lower() for alarm in self.alarms]
+
+    @property
+    def alarm_key(self) -> str:
+        """State of the alarms sensor: the first active alarm (as the web UI shows), or none."""
+        return self.alarm_keys[0] if self.alarms else NO_ALARM_KEY
 
     @property
     def fan_percentage(self) -> int:

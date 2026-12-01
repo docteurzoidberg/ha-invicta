@@ -48,7 +48,9 @@
 |:---:|:---:|
 | <img src="docs/images/fr/device.png" alt="Page de l'appareil dans Home Assistant" width="480"> | <img src="docs/images/fr/card-colors.png" alt="Carte en rouge, noir et gris" width="320"> |
 
-La carte est un projet à part : [ha-lovelace-invicta](https://github.com/docteurzoidberg/ha-lovelace-invicta).
+La carte est un projet à part : [ha-lovelace-invicta](https://github.com/docteurzoidberg/ha-lovelace-invicta). La version
+2.1 de l'intégration demande la version 2.1 de la carte ou plus récente (les capteurs d'état et d'alarmes donnent des
+clés au lieu de textes anglais).
 
 ## 🔥 Poêles pris en charge
 
@@ -139,8 +141,8 @@ L'intégration est passée du domaine `invicta`, pris par une entrée intégrée
 | Effacer l'alarme | `button` | efface une alarme (le poêle fait alors son nettoyage final et s'éteint) ; disponible seulement en alarme |
 | Réglage de puissance | `number` | puissance de 2 à 5 |
 | Ventilation | `fan` | de 50 à 100 % par pas de 5 % (la ventilation de ce poêle ne peut pas être coupée) |
-| État | `sensor` | Off, Waiting flame, Power on, Working, Brazier cleaning, Final cleaning, Standby, Alarm, Alarm memory |
-| Alarmes | `sensor` | alarmes actives, ou « No alarm » |
+| État | `sensor` (énumération) | `off`, `wait_for_flame`, `power_on`, `work`, `brazier_cleaning`, `final_cleaning`, `standby`, `alarm`, `alarm_memory`, affichés dans la langue de Home Assistant (Éteint, Attente de flamme, Allumage, Chauffe…) |
+| Alarmes | `sensor` (énumération) | `none`, ou la première alarme active, comme l'appli web du module (`no_pellets`, `failed_ignition`…), traduites ; l'attribut `active_alarms` liste toutes les alarmes actives |
 | Température ambiante, Consigne, Puissance | `sensor` | valeurs actuelles |
 | Allumé, Chauffe | `binary_sensor` | poêle allumé (tout état sauf Off, Alarm et Alarm memory), combustion à plein régime |
 | Un capteur binaire par alarme | `binary_sensor` | défaut de l'extracteur, échec d'allumage, plus de granulés, trappe à granulés ouverte, sécurité thermique, surchauffe des fumées, panne de la sonde des fumées |

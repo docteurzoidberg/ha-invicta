@@ -100,10 +100,37 @@
         "name": "Température ambiante"
       },
       "status": {
-        "name": "État"
+        "name": "État",
+        "state": {
+          "off": "Éteint",
+          "wait_for_flame": "Attente de flamme",
+          "power_on": "Allumage",
+          "work": "Chauffe",
+          "brazier_cleaning": "Nettoyage du brasier",
+          "final_cleaning": "Nettoyage final",
+          "standby": "Veille",
+          "alarm": "Alarme",
+          "alarm_memory": "Mémoire d'alarme"
+        }
       },
       "alarms": {
-        "name": "Alarmes"
+        "name": "Alarmes",
+        "state": {
+          "none": "Aucune",
+          "smoke_probe_failure": "Défaut de la sonde de fumées",
+          "smoke_overtemperature": "Surchauffe des fumées",
+          "extractor_malfunction": "Défaut de l'extracteur",
+          "failed_ignition": "Échec d'allumage",
+          "no_pellets": "Plus de granulés",
+          "lack_of_pressure": "Manque de pression",
+          "thermal_safety": "Sécurité thermique",
+          "open_pellet_compartment": "Trappe à granulés ouverte"
+        },
+        "state_attributes": {
+          "active_alarms": {
+            "name": "Alarmes actives"
+          }
+        }
       },
       "name": {
         "name": "Nom du module"

@@ -138,30 +138,65 @@ async def test_fan_cannot_be_turned_off(coordinator: FakeCoordinator) -> None:
 # ----- alarms sensor -----
 
 
-def alarms_sensor_value(api: InvictaApiClient) -> str:
-    (description,) = [d for d in Invicta_SENSORS if d.key == "alarms"]
-    return description.value_fn(api.data)
+def sensor(api: InvictaApiClient, key: str):
+    (description,) = [d for d in Invicta_SENSORS if d.key == key]
+    return (
+        description.value_fn(api.data),
+        (description.attributes_fn(api.data) if description.attributes_fn else None),
+        description.options,
+    )
 
 
 @pytest.mark.parametrize(
-    ("status", "bits", "text"),
+    ("status", "bits", "state", "active"),
     [
-        (7, 0, "No alarm"),
-        (7, 16, "No alarm"),
-        (8, 16, "No pellets"),
-        (9, 8, "Failed ignition"),
-        (8, 8 | 16, "Failed ignition, No pellets"),
-        (8, 1 | 128, "Smoke probe failure, Open pellet compartment"),
+        (7, 0, "none", []),
+        (7, 16, "none", []),
+        (8, 16, "no_pellets", ["no_pellets"]),
+        (9, 8, "failed_ignition", ["failed_ignition"]),
+        (8, 8 | 16, "failed_ignition", ["failed_ignition", "no_pellets"]),
+        (8, 1 | 128, "smoke_probe_failure", ["smoke_probe_failure", "open_pellet_compartment"]),
     ],
 )
 async def test_alarms_sensor(
-    api: InvictaApiClient, fake: FakeWinet, status: int, bits: int, text: str
+    api: InvictaApiClient, fake: FakeWinet, status: int, bits: int, state: str, active: list[str]
 ) -> None:
-    """The alarms sensor lists the active alarms with the web UI texts, in bit order."""
+    """The alarms sensor shows the first active alarm, as the web UI, and lists them all."""
     fake.registers[2] = status
     fake.registers[3] = bits
     await api.poll()
-    assert alarms_sensor_value(api) == text
+    value, attributes, options = sensor(api, "alarms")
+    assert value == state
+    assert value in options
+    assert attributes == {"active_alarms": active}
+
+
+@pytest.mark.parametrize(
+    ("status", "state"),
+    [
+        (0, "off"),
+        (1, "wait_for_flame"),
+        (2, "wait_for_flame"),
+        (3, "power_on"),
+        (4, "work"),
+        (5, "brazier_cleaning"),
+        (6, "final_cleaning"),
+        (7, "standby"),
+        (8, "alarm"),
+        (9, "alarm_memory"),
+        (42, None),
+    ],
+)
+async def test_status_sensor(
+    api: InvictaApiClient, fake: FakeWinet, status: int, state: str | None
+) -> None:
+    """The status sensor reports a stable key, translated by Home Assistant; unknown is None."""
+    fake.registers[2] = status
+    await api.poll()
+    value, attributes, options = sensor(api, "status")
+    assert value == state
+    assert value is None or value in options
+    assert attributes is None
 
 
 # ----- command outcomes shown to the user -----

@@ -100,10 +100,37 @@
         "name": "Room temperature"
       },
       "status": {
-        "name": "Status"
+        "name": "Status",
+        "state": {
+          "off": "Off",
+          "wait_for_flame": "Waiting for flame",
+          "power_on": "Ignition",
+          "work": "Heating",
+          "brazier_cleaning": "Brazier cleaning",
+          "final_cleaning": "Final cleaning",
+          "standby": "Stand-by",
+          "alarm": "Alarm",
+          "alarm_memory": "Alarm memory"
+        }
       },
       "alarms": {
-        "name": "Alarms"
+        "name": "Alarms",
+        "state": {
+          "none": "No alarm",
+          "smoke_probe_failure": "Smoke probe failure",
+          "smoke_overtemperature": "Smoke overtemperature",
+          "extractor_malfunction": "Extractor malfunction",
+          "failed_ignition": "Failed ignition",
+          "no_pellets": "No pellets",
+          "lack_of_pressure": "Lack of pressure",
+          "thermal_safety": "Thermal safety",
+          "open_pellet_compartment": "Open pellet compartment"
+        },
+        "state_attributes": {
+          "active_alarms": {
+            "name": "Active alarms"
+          }
+        }
       },
       "name": {
         "name": "Module name"

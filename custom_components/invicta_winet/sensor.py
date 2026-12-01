@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
@@ -16,7 +17,7 @@ from homeassistant.const import EntityCategory, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .api import InvictaApiData
+from .api import ALARM_KEYS, STATUS_KEYS, InvictaApiData
 from .coordinator import InvictaConfigEntry
 from .entity import InvictaEntity
 
@@ -34,6 +35,8 @@ class InvictaSensorEntityDescription(
     InvictaSensorRequiredKeysMixin,
 ):
     """Describes a sensor entity."""
+
+    attributes_fn: Callable[[InvictaApiData], Mapping[str, Any]] | None = field(default=None)
 
 
 Invicta_SENSORS: tuple[InvictaSensorEntityDescription, ...] = (
@@ -59,11 +62,16 @@ Invicta_SENSORS: tuple[InvictaSensorEntityDescription, ...] = (
     ),
     InvictaSensorEntityDescription(
         key="status",
-        value_fn=lambda data: data.status.get_message(),
+        device_class=SensorDeviceClass.ENUM,
+        options=STATUS_KEYS,
+        value_fn=lambda data: data.status_key,
     ),
     InvictaSensorEntityDescription(
         key="alarms",
-        value_fn=lambda data: data.alarms_text,
+        device_class=SensorDeviceClass.ENUM,
+        options=ALARM_KEYS,
+        value_fn=lambda data: data.alarm_key,
+        attributes_fn=lambda data: {"active_alarms": data.alarm_keys},
     ),
     InvictaSensorEntityDescription(
         key="name",
@@ -112,3 +120,10 @@ class InvictaSensor(InvictaEntity, SensorEntity):
     def native_value(self) -> int | str | datetime | None:
         """Return the state."""
         return self.entity_description.value_fn(self.coordinator.api.data)
+
+    @property
+    def extra_state_attributes(self) -> Mapping[str, Any] | None:
+        """Extra attributes (every active alarm for the alarms sensor)."""
+        if self.entity_description.attributes_fn is None:
+            return None
+        return self.entity_description.attributes_fn(self.coordinator.api.data)

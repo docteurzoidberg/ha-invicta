@@ -23,5 +23,5 @@
   "requirements": [
     "https://github.com/docteurzoidberg/aiowinet/archive/ea1880705928ef445609721f8a795e9082fe9aa7.zip#aiopelletstove==2.0.0.dev2"
   ],
-  "version": "2.0.0"
+  "version": "2.1.0"
 }

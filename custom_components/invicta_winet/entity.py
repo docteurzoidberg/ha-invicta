@@ -28,8 +28,8 @@ class InvictaEntity(CoordinatorEntity[InvictaDataUpdateCoordinator]):
         """Class initializer."""
         super().__init__(coordinator=coordinator)
         self.entity_description = description
-        # Names are translated (strings.json, entity.<platform>.<key>) and shown after the
-        # device name.
+        # Names are translated (translations/<language>.json, entity.<platform>.<key>) and
+        # shown after the device name.
         self._attr_translation_key = description.key
         # The entry is identified by the module's WINET-… identifier (UDP discovery).
         self._attr_unique_id = f"{description.key}_{coordinator.module_id}"

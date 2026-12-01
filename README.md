@@ -47,7 +47,9 @@
 |:---:|:---:|
 | <img src="docs/images/device.png" alt="Device page in Home Assistant" width="480"> | <img src="docs/images/card-colors.png" alt="Card in red, black and grey" width="320"> |
 
-The card is a separate project: [ha-lovelace-invicta](https://github.com/docteurzoidberg/ha-lovelace-invicta).
+The card is a separate project: [ha-lovelace-invicta](https://github.com/docteurzoidberg/ha-lovelace-invicta). Version 2.1 of
+the integration needs version 2.1 of the card or later (the status and alarms sensors give keys instead of English
+texts).
 
 ## 🔥 Supported stoves
 
@@ -138,8 +140,8 @@ folder (or uninstall from the Marketplace) and restart Home Assistant.
 | Clear alarm | `button` | clears an alarm (the stove then runs its final cleaning and goes off); available only in an alarm state |
 | Power control | `number` | power 2 to 5 |
 | Room fan | `fan` | 50 to 100 % in 5 % steps (the fan of this stove cannot be switched off) |
-| Status | `sensor` | Off, Waiting flame, Power on, Working, Brazier cleaning, Final cleaning, Standby, Alarm, Alarm memory |
-| Alarms | `sensor` | active alarms, or "No alarm" |
+| Status | `sensor` (enum) | `off`, `wait_for_flame`, `power_on`, `work`, `brazier_cleaning`, `final_cleaning`, `standby`, `alarm`, `alarm_memory`, shown in the language of Home Assistant (Off, Waiting for flame, Ignition, Heating…) |
+| Alarms | `sensor` (enum) | `none`, or the first active alarm as the module web UI shows it (`no_pellets`, `failed_ignition`…), translated; the `active_alarms` attribute lists every active alarm |
 | Room temperature, Set point, Power | `sensor` | current values |
 | Power on, Heating | `binary_sensor` | stove on (any state but Off, Alarm and Alarm memory), burning at full regime |
 | One binary sensor per alarm | `binary_sensor` | extractor malfunction, failed ignition, no pellets, open pellet compartment, thermal safety, smoke over-temperature, smoke probe failure |
