@@ -46,7 +46,7 @@
 
 | Page de l'appareil | Carte Lovelace, trois couleurs |
 |:---:|:---:|
-| <img src="docs/images/device.png" alt="Page de l'appareil dans Home Assistant" width="480"> | <img src="docs/images/fr/card-colors.png" alt="Carte en rouge, noir et gris" width="320"> |
+| <img src="docs/images/fr/device.png" alt="Page de l'appareil dans Home Assistant" width="480"> | <img src="docs/images/fr/card-colors.png" alt="Carte en rouge, noir et gris" width="320"> |
 
 La carte est un projet à part : [ha-lovelace-invicta](https://github.com/docteurzoidberg/ha-lovelace-invicta).
 
