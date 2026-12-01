@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Awaitable
 from typing import Any
 
-from aiopelletstove import PelletStoveError, PowerCommandOutcome, PowerResult
+from aiowinet import PelletStoveError, PowerCommandOutcome, PowerResult
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity

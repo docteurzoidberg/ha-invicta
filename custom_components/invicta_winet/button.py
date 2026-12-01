@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from aiopelletstove import PowerResult
+from aiowinet import PowerResult
 from homeassistant.components.button import ButtonEntity, ButtonEntityDescription
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError

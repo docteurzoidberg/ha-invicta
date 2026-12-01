@@ -3,7 +3,7 @@
 import asyncio
 
 import aiohttp
-from aiopelletstove import PelletStoveConnectionError
+from aiowinet import PelletStoveConnectionError
 import pytest
 
 from custom_components.invicta_winet.api import InvictaApiClient

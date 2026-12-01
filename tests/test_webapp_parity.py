@@ -13,7 +13,7 @@ and decoding the request bodies the browser sent:
 
 Every request carried "Content-Type: application/json; charset=UTF-8" and every
 write or toggle was answered with {"result": true}. The web UI never had two
-requests in flight at the same time. The aiopelletstove library sends the same
+requests in flight at the same time. The aiowinet library sends the same
 bodies with the standard form Content-Type, which module firmware 0.42 accepts
 (verified on 2026-11-30), and reads each written register back.
 """

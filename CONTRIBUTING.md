@@ -13,7 +13,7 @@ what you expected and what happened, and a debug log:
 logger:
   logs:
     custom_components.invicta_winet: debug
-    aiopelletstove: debug
+    aiowinet: debug
 ```
 
 ## Changing the code
@@ -39,7 +39,7 @@ logger:
    are not watching.
 5. Update the READMEs (English and French) when behaviour changes, then open the pull request.
 
-The WiNET protocol itself lives in the [aiowinet](https://github.com/docteurzoidberg/aiowinet/tree/multi-dialect)
+The WiNET protocol itself lives in the [aiowinet](https://github.com/docteurzoidberg/aiowinet)
 library: changes to the protocol go there.
 
 ## License

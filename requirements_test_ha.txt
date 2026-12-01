@@ -1,2 +1,2 @@
 pytest-homeassistant-custom-component==0.13.375
-aiopelletstove @ https://github.com/docteurzoidberg/aiowinet/archive/ea1880705928ef445609721f8a795e9082fe9aa7.zip
+aiowinet==0.1.0

@@ -1,4 +1,4 @@
-"""High-level API on the aiopelletstove library: decoding, commands, polling.
+"""High-level API on the aiowinet library: decoding, commands, polling.
 
 Known bugs from the 2026-11-26 review are first demonstrated by xfail(strict=True)
 tests (see the correction plan); the marker is removed when the bug is fixed.
@@ -7,7 +7,7 @@ tests (see the correction plan); the marker is removed when the bug is fixed.
 from datetime import timedelta
 from types import SimpleNamespace
 
-from aiopelletstove import PelletStoveError
+from aiowinet import PelletStoveError
 from homeassistant.helpers.update_coordinator import UpdateFailed
 import pytest
 

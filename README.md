@@ -170,7 +170,7 @@ their entity IDs. The module firmware version is shown on the device page.
   "turn off" only while it lights or heats, never while the state is unknown, in stand-by or during the final
   cleaning, and not a second time until the stove confirms the first one (the switch shows the requested state
   meanwhile). A command that cannot be sent is reported in Home Assistant with the reason. The protocol is handled
-  by the [aiowinet](https://github.com/docteurzoidberg/aiowinet/tree/multi-dialect) library.
+  by the [aiowinet](https://github.com/docteurzoidberg/aiowinet) library.
 - **Alarms.** In an alarm state (Alarm, Alarm memory) the stove has stopped burning and waits for the user: it is
   shown off, "turn on" is refused, and the **Clear alarm** button clears the alarm, which starts the final cleaning;
   the stove then goes off and can be lit again.
@@ -190,11 +190,9 @@ their entity IDs. The module firmware version is shown on the device page.
 ## 🧪 Development
 
 The WiNET protocol is handled by the
-[aiowinet](https://github.com/docteurzoidberg/aiowinet/tree/multi-dialect) library (a fork of aiopelletstove,
-package `aiopelletstove`): requests one at a time, recognition of the module's answer format, guard against a
-second on/off toggle. Until it is published on PyPI, `manifest.json` installs it from a GitHub archive at a fixed
-commit, pinned to a version of its own (`<archive URL>#aiopelletstove==2.0.0.dev2`): Home Assistant installs it once
-and then checks the installed version at each start. Every new library commit used here needs a new version.
+[aiowinet](https://github.com/docteurzoidberg/aiowinet) library ([on PyPI](https://pypi.org/project/aiowinet/), a
+fork of aiopelletstove): requests one at a time, recognition of the module's answer format, guard against a second
+on/off toggle. `manifest.json` pins the version of the library that Home Assistant installs.
 
 <details>
 <summary>Tests and fake module</summary>

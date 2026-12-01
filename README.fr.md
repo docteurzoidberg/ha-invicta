@@ -173,7 +173,7 @@ figure sur la page de l'appareil.
   inconnu, en veille ou pendant le nettoyage final, et pas une seconde fois tant que le poêle n'a pas confirmé la
   première (l'interrupteur affiche entre-temps l'état demandé). Une commande qui ne peut pas partir est signalée
   dans Home Assistant, avec sa raison. Le protocole est pris en charge par la bibliothèque
-  [aiowinet](https://github.com/docteurzoidberg/aiowinet/tree/multi-dialect).
+  [aiowinet](https://github.com/docteurzoidberg/aiowinet).
 - **Alarmes.** En alarme (Alarm, Alarm memory), le poêle a cessé de brûler et attend l'utilisateur : il est affiché
   éteint, « allumer » est refusé, et le bouton **Clear alarm** efface l'alarme, ce qui lance le nettoyage final ; le
   poêle s'éteint ensuite et peut être rallumé.
@@ -192,12 +192,9 @@ figure sur la page de l'appareil.
 ## 🧪 Développement
 
 Le protocole WiNET est pris en charge par la bibliothèque
-[aiowinet](https://github.com/docteurzoidberg/aiowinet/tree/multi-dialect) (un fork d'aiopelletstove, paquet
-`aiopelletstove`) : une requête à la fois, reconnaissance du format de réponse du module, garde contre une seconde
-bascule marche/arrêt. Tant qu'elle n'est pas publiée sur PyPI, `manifest.json` l'installe depuis une archive GitHub
-à un commit précis, épinglée sur une version propre (`<URL de l'archive>#aiopelletstove==2.0.0.dev2`) : Home
-Assistant l'installe une fois, puis vérifie la version installée à chaque démarrage. Chaque nouveau commit de la
-bibliothèque utilisé ici demande une nouvelle version.
+[aiowinet](https://github.com/docteurzoidberg/aiowinet) ([sur PyPI](https://pypi.org/project/aiowinet/), un fork
+d'aiopelletstove) : une requête à la fois, reconnaissance du format de réponse du module, garde contre une seconde
+bascule marche/arrêt. `manifest.json` fixe la version de la bibliothèque que Home Assistant installe.
 
 <details>
 <summary>Tests et faux module</summary>

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from aiopelletstove import (
+from aiowinet import (
     DISCOVERY_PORT,
     DiscoveredModule,
     PelletStoveError,

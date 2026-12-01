@@ -1,4 +1,4 @@
-"""Stove data and commands for the entities, on top of the aiopelletstove library."""
+"""Stove data and commands for the entities, on top of the aiowinet library."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from enum import Enum
 import time
 
 import aiohttp
-from aiopelletstove import (
+from aiowinet import (
     PelletStove,
     PelletStoveError,
     PowerCommandOutcome,
@@ -304,7 +304,7 @@ def decode_status(code: int) -> InvictaDeviceStatus:
 
 
 class InvictaApiClient:
-    """Reads and commands the stove through the aiopelletstove library."""
+    """Reads and commands the stove through the aiowinet library."""
 
     def __init__(
         self,
