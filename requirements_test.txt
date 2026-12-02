@@ -1,4 +1,4 @@
 homeassistant==2026.11.3
 pytest
 pytest-asyncio
-aiowinet==0.1.0
+aiowinet==0.2.0

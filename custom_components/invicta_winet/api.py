@@ -190,7 +190,8 @@ class InvictaApiData:
     def is_on(self) -> bool:
         """Is stove on ?
 
-        Ignition, work, cleaning and waiting to restart (stand-by) count as on, as in the module web UI.
+        Ignition, work, cleaning and waiting to restart (stand-by) count as on, as in the
+        module web UI.
         In alarm the stove has stopped burning and waits for the user: it is shown
         off, and only the "Clear alarm" button acts on it. An unknown status is not on.
         """
