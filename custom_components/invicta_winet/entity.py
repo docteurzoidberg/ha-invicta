@@ -10,7 +10,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .api import ALARM_STATUSES, decode_status
+from .api import ALARM_STATUSES, InvictaDeviceStatus, decode_status
 from .coordinator import InvictaDataUpdateCoordinator
 
 
@@ -61,6 +61,15 @@ class InvictaEntity(CoordinatorEntity[InvictaDataUpdateCoordinator]):
         ):
             raise HomeAssistantError(
                 "Nothing sent: the stove is in alarm; clear the alarm first (Clear alarm button)"
+            )
+        if (
+            outcome.result == PowerResult.BLOCKED
+            and api.data.is_on != on
+            and decode_status(int(outcome.state)) is InvictaDeviceStatus.STANDBY
+        ):
+            raise HomeAssistantError(
+                "Nothing sent: the stove is waiting to restart (stand-by mode) and refuses "
+                "on/off commands from the Wi-Fi module; use the stove's panel"
             )
         if outcome.result == PowerResult.BLOCKED and api.data.is_on != on:
             status = decode_status(int(outcome.state)).get_message()

@@ -131,7 +131,7 @@ folder (or uninstall from the Marketplace) and restart Home Assistant.
 ## 🧩 Entities
 
 <details>
-<summary>One device per stove, 25 entities (click to expand)</summary>
+<summary>One device per stove, 26 entities (click to expand)</summary>
 
 | Entity | Type | Details |
 |---|---|---|
@@ -139,8 +139,9 @@ folder (or uninstall from the Marketplace) and restart Home Assistant.
 | On/off | `switch` | turns the stove on and off; shown off in an alarm state |
 | Clear alarm | `button` | clears an alarm (the stove then runs its final cleaning and goes off); available only in an alarm state |
 | Power control | `number` | power 2 to 5 |
+| Stand-by mode | `switch` | on: above the set point the stove turns itself off, then lights again below it; off: it keeps burning at its lowest power (configuration) |
 | Room fan | `fan` | 50 to 100 % in 5 % steps (the fan of this stove cannot be switched off) |
-| Status | `sensor` (enum) | `off`, `wait_for_flame`, `power_on`, `work`, `brazier_cleaning`, `final_cleaning`, `standby`, `alarm`, `alarm_memory`, shown in the language of Home Assistant (Off, Waiting for flame, Ignition, Heating…) |
+| Status | `sensor` (enum) | `off`, `wait_for_flame`, `power_on`, `work`, `brazier_cleaning`, `final_cleaning`, `standby` (waiting to restart), `alarm`, `alarm_memory`, shown in the language of Home Assistant (Off, Waiting for flame, Ignition, Heating…) |
 | Alarms | `sensor` (enum) | `none`, or the first active alarm as the module web UI shows it (`no_pellets`, `failed_ignition`…), translated; the `active_alarms` attribute lists every active alarm |
 | Room temperature, Set point, Power | `sensor` | current values |
 | Power on, Heating | `binary_sensor` | stove on (any state but Off, Alarm and Alarm memory), burning at full regime |
@@ -167,7 +168,7 @@ their entity IDs. The module firmware version is shown on the device page.
 - **On and off are a toggle.** The module has a single "change status" command that flips the stove on or off.
   To avoid flipping it the wrong way, the integration first reads the stove status again (twice, as the module web
   page does), then only sends the command when that fresh state calls for it: "turn on" only when the stove is Off,
-  "turn off" only while it lights or heats, never while the state is unknown, in stand-by or during the final
+  "turn off" only while it lights or heats, never while the state is unknown, waiting to restart (stand-by: the stove refuses it; use its panel) or during the final
   cleaning, and not a second time until the stove confirms the first one (the switch shows the requested state
   meanwhile). A command that cannot be sent is reported in Home Assistant with the reason. The protocol is handled
   by the [aiowinet](https://github.com/docteurzoidberg/aiowinet) library.

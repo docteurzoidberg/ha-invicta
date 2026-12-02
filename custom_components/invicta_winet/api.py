@@ -68,7 +68,7 @@ class InvictaDeviceStatus(Enum):  # type: ignore
         if self.name == "FINAL_CLEANING":
             return "Final cleaning"
         if self.name == "STANDBY":
-            return "Standby"
+            return "Waiting to restart"
         if self.name == "ALARM":
             return "Alarm"
         if self.name == "ALARM_MEMORY":
@@ -149,6 +149,8 @@ class InvictaApiData:
         self.temperature_set = 0.0
         self.power_set = 0
         self.fan_speed = 0
+        # Stand-by mode (register 52), None until read.
+        self.standby_mode: bool | None = None
         # Requested state of an on/off command not confirmed by the stove yet.
         self.pending_power: bool | None = None
         # From /ajax/get-status, read once an hour; None until the first read.
@@ -182,12 +184,13 @@ class InvictaApiData:
         self.power_set = state.power_level
         if state.room_fan is not None:
             self.fan_speed = fan_percent_to_raw(state.room_fan)
+        self.standby_mode = state.standby_mode
 
     @property
     def is_on(self) -> bool:
         """Is stove on ?
 
-        Ignition, work, cleaning and stand-by count as on, as in the module web UI.
+        Ignition, work, cleaning and waiting to restart (stand-by) count as on, as in the module web UI.
         In alarm the stove has stopped burning and waits for the user: it is shown
         off, and only the "Clear alarm" button acts on it. An unknown status is not on.
         """
@@ -370,6 +373,11 @@ class InvictaApiClient:
         value = clamp(float(value), MIN_THERMOSTAT_TEMP, MAX_THERMOSTAT_TEMP)
         LOGGER.debug("Set temperature to %s", value)
         await self._stove.async_set_target_temperature(round(value * 2) / 2)
+
+    async def set_standby_mode(self, enabled: bool) -> None:
+        """Enable or disable the stand-by mode."""
+        LOGGER.debug("Set stand-by mode to %s", enabled)
+        await self._stove.async_set_standby_mode(enabled)
 
     async def turn_on(self) -> PowerCommandOutcome:
         """Turn the stove on (the library sends the toggle only when it is off)."""

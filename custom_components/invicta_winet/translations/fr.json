@@ -108,7 +108,7 @@
           "work": "Chauffe",
           "brazier_cleaning": "Nettoyage du brasier",
           "final_cleaning": "Nettoyage final",
-          "standby": "Veille",
+          "standby": "Attente de rallumage",
           "alarm": "Alarme",
           "alarm_memory": "Mémoire d'alarme"
         }
@@ -148,6 +148,9 @@
     "switch": {
       "on_off": {
         "name": "Marche/arrêt"
+      },
+      "standby_mode": {
+        "name": "Mode stand-by"
       }
     }
   },

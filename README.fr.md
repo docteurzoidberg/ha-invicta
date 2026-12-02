@@ -132,7 +132,7 @@ L'intégration est passée du domaine `invicta`, pris par une entrée intégrée
 ## 🧩 Entités
 
 <details>
-<summary>Un appareil par poêle, 25 entités (cliquez pour déplier)</summary>
+<summary>Un appareil par poêle, 26 entités (cliquez pour déplier)</summary>
 
 | Entité | Type | Détails |
 |---|---|---|
@@ -140,8 +140,9 @@ L'intégration est passée du domaine `invicta`, pris par une entrée intégrée
 | Marche/arrêt | `switch` | allume et éteint le poêle ; affiché éteint en alarme |
 | Effacer l'alarme | `button` | efface une alarme (le poêle fait alors son nettoyage final et s'éteint) ; disponible seulement en alarme |
 | Réglage de puissance | `number` | puissance de 2 à 5 |
+| Mode stand-by | `switch` | activé : au-dessus de la consigne, le poêle s'éteint seul, puis se rallume en dessous ; désactivé : il continue de brûler à sa puissance minimale (configuration) |
 | Ventilation | `fan` | de 50 à 100 % par pas de 5 % (la ventilation de ce poêle ne peut pas être coupée) |
-| État | `sensor` (énumération) | `off`, `wait_for_flame`, `power_on`, `work`, `brazier_cleaning`, `final_cleaning`, `standby`, `alarm`, `alarm_memory`, affichés dans la langue de Home Assistant (Éteint, Attente de flamme, Allumage, Chauffe…) |
+| État | `sensor` (énumération) | `off`, `wait_for_flame`, `power_on`, `work`, `brazier_cleaning`, `final_cleaning`, `standby` (attente de rallumage), `alarm`, `alarm_memory`, affichés dans la langue de Home Assistant (Éteint, Attente de flamme, Allumage, Chauffe…) |
 | Alarmes | `sensor` (énumération) | `none`, ou la première alarme active, comme l'appli web du module (`no_pellets`, `failed_ignition`…), traduites ; l'attribut `active_alarms` liste toutes les alarmes actives |
 | Température ambiante, Consigne, Puissance | `sensor` | valeurs actuelles |
 | Allumé, Chauffe | `binary_sensor` | poêle allumé (tout état sauf Off, Alarm et Alarm memory), combustion à plein régime |
@@ -170,7 +171,7 @@ figure sur la page de l'appareil.
   poêle selon son état. Pour ne pas basculer dans le mauvais sens, l'intégration relit d'abord l'état du poêle (deux
   fois, comme la page web du module), puis n'envoie la commande que si cet état frais l'exige : « allumer » seulement
   quand le poêle est éteint, « éteindre » seulement pendant l'allumage ou la chauffe, jamais quand l'état est
-  inconnu, en veille ou pendant le nettoyage final, et pas une seconde fois tant que le poêle n'a pas confirmé la
+  inconnu, en attente de rallumage (stand-by : le poêle la refuse ; passer par son panneau) ou pendant le nettoyage final, et pas une seconde fois tant que le poêle n'a pas confirmé la
   première (l'interrupteur affiche entre-temps l'état demandé). Une commande qui ne peut pas partir est signalée
   dans Home Assistant, avec sa raison. Le protocole est pris en charge par la bibliothèque
   [aiowinet](https://github.com/docteurzoidberg/aiowinet).

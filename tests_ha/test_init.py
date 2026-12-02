@@ -22,7 +22,7 @@ def entry_for(host: str, module_id: str = MODULE_ID) -> MockConfigEntry:
 
 
 async def test_setup_and_unload(hass: HomeAssistant, stove_host: str) -> None:
-    """A stove that answers is set up with its 25 entities, then unloaded."""
+    """A stove that answers is set up with its 26 entities, then unloaded."""
     entry = entry_for(stove_host)
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
@@ -30,12 +30,13 @@ async def test_setup_and_unload(hass: HomeAssistant, stove_host: str) -> None:
     assert entry.state is ConfigEntryState.LOADED
 
     entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
-    assert len(entities) == 25
+    assert len(entities) == 26
     assert {e.unique_id for e in entities} >= {
         f"on_off_{MODEL}",
         f"climate_{MODEL}",
         f"status_{MODEL}",
         f"clear_alarm_{MODEL}",
+        f"standby_mode_{MODEL}",
     }
 
     assert await hass.config_entries.async_unload(entry.entry_id)
@@ -96,7 +97,7 @@ async def test_two_stoves_of_the_same_model(
         assert second_entry.state is ConfigEntryState.LOADED
 
         registry = er.async_get(hass)
-        assert len(registry.entities) == 50
+        assert len(registry.entities) == 52
         button = registry.async_get_entity_id("button", DOMAIN, "clear_alarm_WINET-00000002")
         second.registers[2] = 8
         await second_entry.runtime_data.async_refresh()

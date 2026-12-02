@@ -230,7 +230,7 @@ async def test_switch_shows_the_requested_state_until_confirmed(
 @pytest.mark.parametrize(
     ("status", "on", "shown"),
     [
-        (7, False, "Standby"),  # effect of the toggle in stand-by not established yet
+        (7, False, "waiting to restart.*stove's panel"),  # the module refuses the toggle
         (42, True, "Unknown"),
     ],
 )
@@ -339,3 +339,29 @@ async def test_clear_button_after_the_alarm_ended(
     with pytest.raises(HomeAssistantError, match="not in alarm"):
         await clear_button.async_press()
     assert commands(fake) == []
+
+
+# ----- stand-by mode -----
+
+
+@pytest.fixture
+def standby_switch(coordinator: FakeCoordinator):
+    from custom_components.invicta_winet.switch import STANDBY_MODE, InvictaStandbySwitch
+
+    return InvictaStandbySwitch(coordinator, STANDBY_MODE)
+
+
+async def test_standby_switch_writes_register_52(
+    api: InvictaApiClient, fake: FakeWinet, standby_switch
+) -> None:
+    """The switch shows register 52 and writes it as the module web UI does."""
+    fake.registers[52] = 1
+    await api.poll()
+    assert standby_switch.is_on is True
+    await standby_switch.async_turn_off()
+    assert commands(fake) == [{"key": "002", "memory": "1", "regId": "52", "value": "0"}]
+    assert fake.registers[52] == 0
+    assert standby_switch.is_on is False
+    await standby_switch.async_turn_on()
+    assert fake.registers[52] == 1
+    assert standby_switch.is_on is True

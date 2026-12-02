@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity, SwitchEntityDescription
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
@@ -35,6 +36,14 @@ INVICTA_SWITCHES: tuple[InvictaSwitchEntityDescription, ...] = (
     ),
 )
 
+# Stand-by mode (register 52): above the set point the stove turns itself off, then lights
+# again below it. Without it, the stove keeps burning at its lowest power.
+STANDBY_MODE = SwitchEntityDescription(
+    key="standby_mode",
+    icon="mdi:power-sleep",
+    entity_category=EntityCategory.CONFIG,
+)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -45,8 +54,13 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
 
     async_add_entities(
-        InvictaSwitch(coordinator=coordinator, description=description)
-        for description in INVICTA_SWITCHES
+        [
+            *(
+                InvictaSwitch(coordinator=coordinator, description=description)
+                for description in INVICTA_SWITCHES
+            ),
+            InvictaStandbySwitch(coordinator=coordinator, description=STANDBY_MODE),
+        ]
     )
 
 
@@ -67,3 +81,20 @@ class InvictaSwitch(InvictaEntity, SwitchEntity):
     def is_on(self) -> bool | None:
         """Return the on state."""
         return self.entity_description.value_fn(self.coordinator.api.data)
+
+
+class InvictaStandbySwitch(InvictaEntity, SwitchEntity):
+    """Enables or disables the stand-by mode of the stove."""
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Enable the stand-by mode."""
+        await self.async_run(self.coordinator.api.set_standby_mode(True))
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Disable the stand-by mode."""
+        await self.async_run(self.coordinator.api.set_standby_mode(False))
+
+    @property
+    def is_on(self) -> bool | None:
+        """Return the stand-by mode, None until it is read."""
+        return self.coordinator.api.data.standby_mode
